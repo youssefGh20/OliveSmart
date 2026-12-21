@@ -1,0 +1,56 @@
+name: olivesmart
+
+services:
+
+  postgres:
+    image: postgis/postgis:16-3.7-alpine
+    environment:
+      POSTGRES_DB: observation_db
+      POSTGRES_USER: olivesmart
+      POSTGRES_PASSWORD: ${OLIVE_DB_PASSWORD:?Missing database password}
+
+    ports:
+      - "127.0.0.1:5434:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U olivesmart -d observation_db
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+    restart: "no"
+
+  rabbitmq:
+    image: rabbitmq:4-management
+
+    environment:
+      RABBITMQ_DEFAULT_USER: olivesmart
+      RABBITMQ_DEFAULT_PASS: ${OLIVE_RABBIT_PASSWORD:?Missing RabbitMQ password}
+
+    ports:
+      - "127.0.0.1:5673:5672"
+      - "127.0.0.1:15673:15672"
+
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+    healthcheck:
+      test:
+        - CMD
+        - rabbitmq-diagnostics
+        - "-q"
+        - ping
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+    restart: "no"
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
