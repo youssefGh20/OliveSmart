@@ -128,7 +128,7 @@ class ObservationSecurityUnitTest {
         assertThat(badReq.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 
         var tooLarge = handler.handlePayloadTooLarge(new MaxUploadSizeExceededException(100), req);
-        assertThat(tooLarge.getStatusCode()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
+        assertThat(tooLarge.getStatusCode().value()).isEqualTo(413);
 
         var unauth = handler.handleAuth(new BadCredentialsException("bad"), req);
         assertThat(unauth.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);

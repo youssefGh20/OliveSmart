@@ -97,15 +97,15 @@ class ObservationImportAndZipIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + agronomeToken))
                 .andExpect(status().isAccepted())
                 .andReturn().getResponse().getContentAsString();
-        UUID jobId = UUID.fromString((String) JSONObjectUtils.parse(acceptedJson).get("jobId"));
+        UUID jobId = UUID.fromString((String) JSONObjectUtils.parse(acceptedJson).get("id"));
 
         // Poll GET /api/v1/imports/{id} until async worker finishes
         ImportStatus finalStatus = waitForTerminalStatus(jobId);
         assertThat(finalStatus.status()).isEqualTo("SUCCEEDED");
         assertThat(finalStatus.datasetStatus()).isEqualTo("READY");
-        assertThat(finalStatus.rowCount()).isEqualTo(2L);
-        assertThat(finalStatus.validCount()).isEqualTo(1L);
-        assertThat(finalStatus.pixelCount()).isEqualTo(2L);
+        assertThat(finalStatus.rows()).isEqualTo(2L);
+        assertThat(finalStatus.validRows()).isEqualTo(1L);
+        assertThat(finalStatus.pixels()).isEqualTo(2L);
         assertThat(finalStatus.fromYear()).isEqualTo(2024);
         assertThat(finalStatus.toYear()).isEqualTo(2024);
 
@@ -121,12 +121,12 @@ class ObservationImportAndZipIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + agronomeToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(finalStatus.datasetId().toString()));
+                .andExpect(jsonPath("$[0].id").value(finalStatus.datasetVersionId().toString()));
 
         // Outbox row created atomically
         Integer outboxCount = jdbc.queryForObject(
                 "SELECT count(*) FROM observation_outbox WHERE dataset_version_id = ? AND event_type = 'dataset.imported.v1'",
-                Integer.class, finalStatus.datasetId());
+                Integer.class, finalStatus.datasetVersionId());
         assertThat(outboxCount).isEqualTo(1);
 
         // Re-uploading the exact same ZIP is idempotent and returns the same jobId
@@ -136,7 +136,7 @@ class ObservationImportAndZipIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + agronomeToken))
                 .andExpect(status().isAccepted())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(JSONObjectUtils.parse(duplicateJson).get("jobId")).isEqualTo(jobId.toString());
+        assertThat(JSONObjectUtils.parse(duplicateJson).get("id")).isEqualTo(jobId.toString());
 
         // Unknown job UUID -> 404
         mockMvc.perform(get("/api/v1/imports/{id}", UUID.randomUUID())
@@ -185,15 +185,15 @@ class ObservationImportAndZipIntegrationTest {
         MockMultipartFile corruptZip = new MockMultipartFile(
                 "file", "corrupt.zip", "application/zip", "not-a-real-zip".getBytes(StandardCharsets.UTF_8));
         ImportStatus firstAttempt = importService.submit(corruptZip, MEKNES_AREA);
-        ImportStatus failedStatus = waitForTerminalStatus(firstAttempt.jobId());
+        ImportStatus failedStatus = waitForTerminalStatus(firstAttempt.id());
         assertThat(failedStatus.status()).isEqualTo("FAILED");
         assertThat(failedStatus.datasetStatus()).isEqualTo("FAILED");
         assertThat(failedStatus.errorCode()).isEqualTo("IMPORT_FAILED");
 
         // Re-submitting same FAILED archive creates a new job attempt
         ImportStatus secondAttempt = importService.submit(corruptZip, MEKNES_AREA);
-        assertThat(secondAttempt.jobId()).isNotEqualTo(firstAttempt.jobId());
-        waitForTerminalStatus(secondAttempt.jobId());
+        assertThat(secondAttempt.id()).isNotEqualTo(firstAttempt.id());
+        waitForTerminalStatus(secondAttempt.id());
 
         // recoverInterruptedImports marks stuck QUEUED/STAGING rows as FAILED/INTERRUPTED
         UUID stuckDataset = UUID.randomUUID();
@@ -243,9 +243,10 @@ class ObservationImportAndZipIntegrationTest {
         assertLoaderThrowsIo(absZip, datasetId, jobId, "Unsafe ZIP path");
 
         // 4. Duplicate CSV member name across subdirectories rejected
+        String validHeader = "pixel_id,longitude,latitude,altitude_m,year,week,week_start,season,date_yyyymmdd,NDVI,NDRE,NDWI,SAVI,qa_scl,qa_valid,scene_cloud\n";
         Map<String, String> dupEntries = new LinkedHashMap<>();
-        dupEntries.put("a/olive_pixels_2024_part1.csv", "h\n");
-        dupEntries.put("b/olive_pixels_2024_part1.csv", "h\n");
+        dupEntries.put("a/olive_pixels_2024_part1.csv", validHeader);
+        dupEntries.put("b/olive_pixels_2024_part1.csv", validHeader);
         Path dupZip = writeZip(tempDir.resolve("dup.zip"), dupEntries);
         assertLoaderThrowsIo(dupZip, datasetId, jobId, "Duplicate CSV member");
 

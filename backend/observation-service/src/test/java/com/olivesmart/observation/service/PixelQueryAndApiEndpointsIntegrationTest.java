@@ -101,9 +101,9 @@ class PixelQueryAndApiEndpointsIntegrationTest {
         insertObs(parentDatasetId, 2024, 16, LocalDate.of(2024, 4, 16), 0.64f, 0.39f, -0.48f, 0.42f, true);
 
         jdbc.update("""
-            INSERT INTO weather_daily(dataset_version_id, area_id, date, temperature_2m_mean, temperature_2m_max, precipitation_sum, et0_fao_evapotranspiration, source)
-            VALUES (?, ?, '2024-04-15', 18.5, 24.0, 0.0, 4.1, 'open-meteo-era5')
-            """, childWeatherDatasetId, MEKNES_AREA);
+            INSERT INTO weather_daily(dataset_version_id, date, temperature_2m_mean, temperature_2m_max, precipitation_sum, et0_fao_evapotranspiration, source)
+            VALUES (?, '2024-04-15', 18.5, 24.0, 0.0, 4.1, 'open-meteo-era5')
+            """, childWeatherDatasetId);
     }
 
     @Test
