@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<groupId>com.olivesmart</groupId>
+	<artifactId>olivesmart-backend</artifactId>
+	<version>0.0.1-SNAPSHOT</version>
+	<packaging>pom</packaging>
+	<name>OliveSmart Backend Reactor</name>
+	<description>Multi-module Maven reactor aggregating all OliveSmart Java microservices for CI/CD, JaCoCo coverage, and SonarQube analysis</description>
+
+	<!--
+		Each microservice retains spring-boot-starter-parent:4.2.1 as its parent so standalone
+		Docker builds (context: ./backend/<service>) and per-service mvnw invocations continue
+		to work without requiring this aggregator POM to be installed into ~/.m2 first.
+		Run `mvn verify` from backend/ to verify all 7 services and generate per-module JaCoCo reports.
+	-->
+	<modules>
+		<module>config-server</module>
+		<module>discovery-server</module>
+		<module>auth-service</module>
+		<module>observation-service</module>
+		<module>analysis-service</module>
+		<module>alert-service</module>
+		<module>api-gateway</module>
+	</modules>
+
+	<properties>
+		<java.version>21</java.version>
+		<spring-cloud.version>2026.0.1</spring-cloud.version>
+		<jacoco.version>0.8.14</jacoco.version>
+		<sonar.coverage.jacoco.xmlReportPaths>${project.basedir}/target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+	</properties>
+
+</project>

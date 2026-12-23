@@ -15,6 +15,10 @@ secrets/
 **/target/
 **/node_modules/
 **/dist/
+**/coverage/
+.scannerwork/
+**/.scannerwork/
+*.exec
 
 __pycache__/
 **/__pycache__/
@@ -31,4 +35,5 @@ backend/ml-service/artifacts/
 *.parquet
 infrastructure/config-repo-git/
 logs/
+ci-reports/
 
