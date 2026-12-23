@@ -5,6 +5,7 @@ import com.olivesmart.observation.dto.ImportStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
@@ -21,6 +22,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -48,14 +50,17 @@ public class ObservationImportService {
     private final TransactionTemplate transaction;
     private final ThreadPoolTaskExecutor executor;
     private final ZipObservationLoader loader;
+    private final Path stagingDirectory;
 
     public ObservationImportService(JdbcTemplate jdbc, DataSource dataSource,
             @Qualifier("observationImportExecutor") ThreadPoolTaskExecutor executor,
-            ZipObservationLoader loader) {
+            ZipObservationLoader loader,
+            @Value("${olivesmart.import.staging-dir:data/import-staging}") String stagingDir) {
         this.jdbc = jdbc;
         this.dataSource = dataSource;
         this.executor = executor;
         this.loader = loader;
+        this.stagingDirectory = Path.of(stagingDir).toAbsolutePath().normalize();
         this.transaction = new TransactionTemplate(new JdbcTransactionManager(dataSource));
     }
 
@@ -74,13 +79,14 @@ public class ObservationImportService {
         filename = filename.substring(filename.lastIndexOf('/')+1);
         filename = filename.substring(0, Math.min(filename.length(),250));
 
-        // Upload must outlive the HTTP request: copy out of its multipart storage.
-        Path archive = Files.createTempFile("olivesmart-import-", ".zip");
+        // Upload must outlive the HTTP request: copy into a dedicated private staging directory.
+        Files.createDirectories(stagingDirectory);
+        Path archive = stagingDirectory.resolve("olivesmart-import-" + UUID.randomUUID() + ".zip").normalize();
         boolean workerOwnsFile = false;
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             try (InputStream in = new DigestInputStream(file.getInputStream(), md);
-                 var out = Files.newOutputStream(archive)) {
+                 var out = Files.newOutputStream(archive, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
                 in.transferTo(out);
             }
             String sha256 = HexFormat.of().formatHex(md.digest());

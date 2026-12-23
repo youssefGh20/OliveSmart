@@ -101,7 +101,7 @@ public class ZipObservationLoader {
         }
     }
 
-    private static final class BudgetInputStream extends FilterInputStream {
+    static final class BudgetInputStream extends FilterInputStream {
         private final long[] remaining;
         BudgetInputStream(InputStream in, long[] remaining) {
             super(in);

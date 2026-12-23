@@ -117,6 +117,11 @@ public class ObservationOutboxPublisher {
                 return false;
             }
             return true;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            log.warn("Interrupted while publishing observation outbox event {} ({})",
+                    row.id(), row.eventType());
+            return false;
         } catch (Exception ex) {
             log.warn("Failed to publish observation outbox event {} ({}): {}",
                     row.id(), row.eventType(), ex.getClass().getSimpleName());

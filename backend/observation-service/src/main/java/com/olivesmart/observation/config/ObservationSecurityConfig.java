@@ -64,7 +64,6 @@ public class ObservationSecurityConfig {
         OliveJwtAuthenticationConverter converter = new OliveJwtAuthenticationConverter();
         http
                 .securityMatcher("/internal/**")
-                .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.GET, "/internal/areas/*")
@@ -121,7 +120,6 @@ public class ObservationSecurityConfig {
         http
                 .securityMatcher("/api/v1/**")
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
-                .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.POST, "/api/v1/imports").access(humanImportAccess)
@@ -157,7 +155,6 @@ public class ObservationSecurityConfig {
     @Order(3)
     public SecurityFilterChain defaultHealthAndDenyFilterChain(HttpSecurity http) throws Exception {
         http
-                .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()

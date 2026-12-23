@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.ReturnedMessage;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -109,5 +110,85 @@ class ObservationOutboxPublisherTest {
                 "SELECT COUNT(*) FROM olivesmart.observation_outbox WHERE id = ? AND published_at IS NULL",
                 Integer.class, eventId);
         assertThat(unpublished).isEqualTo(1);
+    }
+
+    @Test
+    void retainsUnpublishedRowOnBrokerNackOrUnroutableReturn() {
+        UUID nackEventId = UUID.randomUUID();
+        UUID returnedEventId = UUID.randomUUID();
+        UUID datasetId = ensureTestDatasetVersion();
+        jdbcTemplate.update("""
+                INSERT INTO olivesmart.observation_outbox (id, event_type, dataset_version_id, payload)
+                VALUES (?, 'dataset.imported.v1', ?, CAST(? AS jsonb))
+                """, nackEventId, datasetId, "{}");
+
+        RabbitTemplate nackTemplate = mock(RabbitTemplate.class);
+        doAnswer(inv -> {
+            CorrelationData cd = inv.getArgument(3);
+            cd.getFuture().complete(new CorrelationData.Confirm(false, "disk full"));
+            return null;
+        }).when(nackTemplate).send(anyString(), anyString(), any(Message.class), any(CorrelationData.class));
+
+        ObservationOutboxPublisher nackPublisher = new ObservationOutboxPublisher(
+                jdbcTemplate, nackTemplate, "olivesmart.events", 5000);
+        nackPublisher.publishPending();
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM olivesmart.observation_outbox WHERE id = ? AND published_at IS NULL",
+                Integer.class, nackEventId)).isEqualTo(1);
+
+        jdbcTemplate.execute("DELETE FROM olivesmart.observation_outbox");
+        jdbcTemplate.update("""
+                INSERT INTO olivesmart.observation_outbox (id, event_type, dataset_version_id, payload)
+                VALUES (?, 'dataset.imported.v1', ?, CAST(? AS jsonb))
+                """, returnedEventId, datasetId, "{}");
+
+        RabbitTemplate returnedTemplate = mock(RabbitTemplate.class);
+        doAnswer(inv -> {
+            Message msg = inv.getArgument(2);
+            CorrelationData cd = inv.getArgument(3);
+            cd.setReturned(new ReturnedMessage(msg, 312, "NO_ROUTE", "olivesmart.events", "dataset.imported.v1"));
+            cd.getFuture().complete(new CorrelationData.Confirm(true, null));
+            return null;
+        }).when(returnedTemplate).send(anyString(), anyString(), any(Message.class), any(CorrelationData.class));
+
+        ObservationOutboxPublisher returnedPublisher = new ObservationOutboxPublisher(
+                jdbcTemplate, returnedTemplate, "olivesmart.events", 5000);
+        assertThat(returnedPublisher.publishPendingBatch()).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM olivesmart.observation_outbox WHERE id = ? AND published_at IS NULL",
+                Integer.class, returnedEventId)).isEqualTo(1);
+    }
+
+    @Test
+    void restoresInterruptStatusAndRetainsRowWhenInterruptedAwaitingConfirm() {
+        UUID eventId = UUID.randomUUID();
+        UUID datasetId = ensureTestDatasetVersion();
+        jdbcTemplate.update("""
+                INSERT INTO olivesmart.observation_outbox (id, event_type, dataset_version_id, payload)
+                VALUES (?, 'dataset.imported.v1', ?, CAST(? AS jsonb))
+                """, eventId, datasetId, "{}");
+
+        RabbitTemplate blockingTemplate = mock(RabbitTemplate.class);
+        doAnswer(inv -> {
+            // Interrupt current thread right before CorrelationData.getFuture().get(...) blocks
+            Thread.currentThread().interrupt();
+            return null;
+        }).when(blockingTemplate).send(anyString(), anyString(), any(Message.class), any(CorrelationData.class));
+
+        ObservationOutboxPublisher publisher = new ObservationOutboxPublisher(
+                jdbcTemplate, blockingTemplate, "olivesmart.events", 5000);
+        try {
+            int published = publisher.publishPendingBatch();
+            assertThat(published).isZero();
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            // Clear interrupt flag so subsequent tests on this JUnit thread are unaffected
+            Thread.interrupted();
+        }
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM olivesmart.observation_outbox WHERE id = ? AND published_at IS NULL",
+                Integer.class, eventId)).isEqualTo(1);
     }
 }
