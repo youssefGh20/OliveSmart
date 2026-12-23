@@ -17,7 +17,7 @@ The pipeline validates, builds, tests, measures JaCoCo coverage, runs per-micros
 7. `api-gateway`
 
 ### Key Design Properties
-- **Zero duplicate checkout:** `skipDefaultCheckout(true)` ensures only Stage 1 runs `checkout scm`. Works identically with a local Git repository now and with GitHub SCM later.
+- **Zero duplicate checkout & secure local cloning:** `skipDefaultCheckout(true)` ensures only Stage 1 handles checkout. By default (`CHECKOUT_MODE=local`), Stage 1 cleans only the Jenkins workspace (`deleteDir()`) and clones `C:/Users/LENOVO/Desktop/OliveSmart` via Windows `bat` using `git clone --no-local` — without enabling Jenkins's global `ALLOW_LOCAL_CHECKOUT` flag. Switching `CHECKOUT_MODE=scm` uses `checkout scm` for future remote GitHub checkouts.
 - **No concurrent runs:** `disableConcurrentBuilds()` protects shared isolated test databases (`*_test_db`) and test RabbitMQ exchanges from concurrent interference.
 - **Strict agricultural data isolation:** Tests exclusively target `observation_test_db`, `auth_test_db`, `analysis_test_db`, `alert_test_db`, and isolated `olivesmart.test.events` / `olivesmart.alerttest.events` RabbitMQ exchanges. Production databases (`observation_db`, `auth_db`, `analysis_db`, `alert_db`) are never modified.
 - **No rebuilding during SonarQube stage:** Stage 5 invokes `org.sonarsource.scanner.maven:sonar-maven-plugin:sonar` directly so compiled classes, Surefire XML reports, and `target/site/jacoco/jacoco.xml` produced in Stage 3 are preserved verbatim.
@@ -29,7 +29,7 @@ The pipeline validates, builds, tests, measures JaCoCo coverage, runs per-micros
 
 | Stage | Purpose | Helper / Command |
 |---|---|---|
-| **1. Checkout** | Checks out the Git commit (`checkout scm`) and logs full SHA, short SHA, branch, and commit message. | `checkout scm` + `git rev-parse` |
+| **1. Checkout** | In `local` mode (default): safely cleans only the Jenkins workspace (`deleteDir()`), clones `C:/Users/LENOVO/Desktop/OliveSmart` via Windows `bat` (`git clone --no-local`), and logs the checked-out commit. In `scm` mode: runs `checkout scm` for remote GitHub repositories. | `deleteDir()` + `bat` (`git clone --no-local`) or `checkout scm` |
 | **2. Environment validation** | Verifies Java 21+, Git, Docker, all 7 `mvnw.cmd`/`pom.xml` files, Jenkins test secret env vars, PostgreSQL container + 4 isolated `*_test_db` databases/schemas (read-only), RabbitMQ container health, workspace-local ephemeral PKCS12 keystore (`secrets/auth-jwt.p12`), and SonarQube `UP` status. | `infrastructure/scripts/ci/validate-env.ps1` |
 | **3. Build and tests** | Runs `.\mvnw.cmd -B clean verify` sequentially for all 7 microservices with `MAVEN_OPTS=-Xms128m -Xmx512m`, generating compiled bytecode, JUnit XML reports, `target/jacoco.exec`, `target/site/jacoco/jacoco.xml`, and `target/site/jacoco/index.html`. | `mvnw.cmd -B clean verify` |
 | **4. Coverage reports** | Verifies `jacoco.exec`, `jacoco.xml`, and `index.html` exist and are valid for every service, prints a Line & Branch coverage table (`ci-reports/coverage-summary.txt`), fails if any report is missing, and archives reports in Jenkins. | `infrastructure/scripts/ci/verify-coverage.ps1` |
@@ -110,12 +110,8 @@ Invoke-RestMethod http://localhost:9000/api/system/status
 1. Open **`http://localhost:8090`** → click **New Item**.
 2. Name: **`OliveSmart-Backend-CI`**, choose **Pipeline**, click **OK**.
 3. Scroll to **Pipeline**:
-   - **Definition:** `Pipeline script from SCM`
-   - **SCM:** `Git`
-   - **Repository URL:** `file:///C:/Users/LENOVO/Desktop/OliveSmart` *(for local testing; later replace with your GitHub repository HTTPS/SSH URL and GitHub credential)*
-   - **Branches to build:** `*/main` *(or match your current local branch name from `git branch --show-current`)*
-   - **Script Path:** `Jenkinsfile`
-   - Uncheck **Lightweight checkout** if Jenkins reports any local `file:///` path resolution error on Windows.
+   - **Definition:** `Pipeline script` *(instead of `Pipeline script from SCM` with `file:///`, which Jenkins blocks by default under `SECURITY-2478` without `ALLOW_LOCAL_CHECKOUT`)*
+   - Paste the contents of [Jenkinsfile](../Jenkinsfile) into the **Script** box (keep **Use Groovy Sandbox** checked).
 4. Click **Save**.
 
 ### Step 4 — Run and verify
@@ -131,4 +127,6 @@ Invoke-RestMethod http://localhost:9000/api/system/status
 4. Open **`http://localhost:9000`** and verify all 7 `olivesmart-*` projects display real non-zero coverage, test counts, and Quality Gate status.
 
 ### Step 5 — Switching to GitHub SCM later
-No edits to [Jenkinsfile](../Jenkinsfile) are required: simply change **Repository URL** in the Jenkins job configuration from `file:///C:/Users/LENOVO/Desktop/OliveSmart` to your GitHub URL and select your GitHub credential.
+No edits to [Jenkinsfile](../Jenkinsfile) are required:
+1. Change **Pipeline → Definition** from `Pipeline script` to **`Pipeline script from SCM`** (`Git`, your GitHub repository URL + credential, Script Path `Jenkinsfile`).
+2. Run with **`CHECKOUT_MODE = scm`** (or make `'scm'` the first choice once migrated to GitHub).

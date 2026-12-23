@@ -20,6 +20,25 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 
+# Helper to run native executables safely under Windows PowerShell 5.1 where stderr lines
+# (such as `java -version`, `keytool`, or `psql` notices) would otherwise trigger NativeCommandError.
+function Invoke-NativeCapture {
+    param(
+        [Parameter(Mandatory = $true)][scriptblock]$Command
+    )
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & $Command 2>&1 | ForEach-Object { $_.ToString() }
+        return [PSCustomObject]@{
+            ExitCode = $LASTEXITCODE
+            Output   = @($output)
+        }
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+}
+
 $services = @(
     'config-server',
     'discovery-server',
@@ -32,10 +51,12 @@ $services = @(
 
 Write-Host '=== 1. Verifying Toolchain (Java, Git, Docker, Maven Wrapper) ===' -ForegroundColor Cyan
 
-# Java
+# Java (writes version info to stderr)
 $javaCmd = Get-Command java -ErrorAction SilentlyContinue
 if (-not $javaCmd) { throw 'Java executable not found in PATH.' }
-$javaVersionOut = (& java -version 2>&1) -join "`n"
+$javaRes = Invoke-NativeCapture { & java -version }
+if ($javaRes.ExitCode -ne 0) { throw "java -version failed with exit code $($javaRes.ExitCode)" }
+$javaVersionOut = $javaRes.Output -join "`n"
 Write-Host $javaVersionOut
 if ($javaVersionOut -match 'version "(\d+)') {
     $major = [int]$Matches[1]
@@ -47,12 +68,16 @@ if ($javaVersionOut -match 'version "(\d+)') {
 # Git
 $gitCmd = Get-Command git -ErrorAction SilentlyContinue
 if (-not $gitCmd) { throw 'Git executable not found in PATH.' }
-Write-Host (& git --version)
+$gitRes = Invoke-NativeCapture { & git --version }
+if ($gitRes.ExitCode -ne 0) { throw "git --version failed with exit code $($gitRes.ExitCode)" }
+Write-Host ($gitRes.Output -join "`n")
 
 # Docker
 $dockerCmd = Get-Command docker -ErrorAction SilentlyContinue
 if (-not $dockerCmd) { throw 'Docker CLI not found in PATH.' }
-Write-Host (& docker --version)
+$dockerRes = Invoke-NativeCapture { & docker --version }
+if ($dockerRes.ExitCode -ne 0) { throw "docker --version failed with exit code $($dockerRes.ExitCode)" }
+Write-Host ($dockerRes.Output -join "`n")
 
 # Maven Wrapper per microservice
 foreach ($svc in $services) {
@@ -105,10 +130,11 @@ function Test-TcpPort([string]$HostName, [int]$Port) {
 }
 
 # Auto-discover container name by published port if default name differs
-$pgCheck = (& docker ps --filter "name=^/$PostgresContainer$" --format '{{.Names}}' 2>$null)
-if (-not $pgCheck) {
-    $pgAuto = (& docker ps --filter 'publish=5434' --format '{{.Names}}' 2>$null | Select-Object -First 1)
-    if ($pgAuto) {
+$pgCheckRes = Invoke-NativeCapture { & docker ps --filter "name=^/$PostgresContainer$" --format '{{.Names}}' }
+if ($pgCheckRes.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace(($pgCheckRes.Output -join '').Trim())) {
+    $pgAutoRes = Invoke-NativeCapture { & docker ps --filter 'publish=5434' --format '{{.Names}}' }
+    $pgAuto = ($pgAutoRes.Output | Select-Object -First 1)
+    if ($pgAutoRes.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($pgAuto)) {
         $PostgresContainer = $pgAuto.Trim()
     } else {
         throw "PostgreSQL container is not running (expected '$PostgresContainer' or container publishing port 5434)."
@@ -130,19 +156,19 @@ $testDatabases = @(
 foreach ($entry in $testDatabases) {
     $db = $entry.Db
     $schema = $entry.Schema
-    $dbExists = (& docker exec $PostgresContainer psql -U $PostgresAdminUser -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$db'")
-    if ($LASTEXITCODE -ne 0 -or (($dbExists -join '').Trim() -ne '1')) {
+    $dbRes = Invoke-NativeCapture { & docker exec $PostgresContainer psql -U $PostgresAdminUser -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$db'" }
+    if ($dbRes.ExitCode -ne 0 -or (($dbRes.Output -join '').Trim() -ne '1')) {
         throw "Isolated test database '$db' does not exist in '$PostgresContainer'. Run the provisioning script in infrastructure\scripts\ first."
     }
 
-    $schemaExists = (& docker exec $PostgresContainer psql -U $PostgresAdminUser -d $db -tAc "SELECT 1 FROM information_schema.schemata WHERE schema_name = '$schema'")
-    if ($LASTEXITCODE -ne 0 -or (($schemaExists -join '').Trim() -ne '1')) {
+    $schemaRes = Invoke-NativeCapture { & docker exec $PostgresContainer psql -U $PostgresAdminUser -d $db -tAc "SELECT 1 FROM information_schema.schemata WHERE schema_name = '$schema'" }
+    if ($schemaRes.ExitCode -ne 0 -or (($schemaRes.Output -join '').Trim() -ne '1')) {
         throw "Schema '$schema' is missing inside isolated test database '$db'."
     }
 
     if ($entry.RequirePostGis) {
-        $pgis = (& docker exec $PostgresContainer psql -U $PostgresAdminUser -d $db -tAc "SELECT 1 FROM pg_extension WHERE extname = 'postgis'")
-        if ($LASTEXITCODE -ne 0 -or (($pgis -join '').Trim() -ne '1')) {
+        $pgisRes = Invoke-NativeCapture { & docker exec $PostgresContainer psql -U $PostgresAdminUser -d $db -tAc "SELECT 1 FROM pg_extension WHERE extname = 'postgis'" }
+        if ($pgisRes.ExitCode -ne 0 -or (($pgisRes.Output -join '').Trim() -ne '1')) {
             throw "PostGIS extension is missing in '$db'. Run infrastructure\scripts\provision-observation-test-db.ps1."
         }
     }
@@ -150,10 +176,11 @@ foreach ($entry in $testDatabases) {
 }
 
 Write-Host "`n=== 4. Verifying RabbitMQ Test Infrastructure ===" -ForegroundColor Cyan
-$rmqCheck = (& docker ps --filter "name=^/$RabbitContainer$" --format '{{.Names}}' 2>$null)
-if (-not $rmqCheck) {
-    $rmqAuto = (& docker ps --filter 'publish=5673' --format '{{.Names}}' 2>$null | Select-Object -First 1)
-    if ($rmqAuto) {
+$rmqCheckRes = Invoke-NativeCapture { & docker ps --filter "name=^/$RabbitContainer$" --format '{{.Names}}' }
+if ($rmqCheckRes.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace(($rmqCheckRes.Output -join '').Trim())) {
+    $rmqAutoRes = Invoke-NativeCapture { & docker ps --filter 'publish=5673' --format '{{.Names}}' }
+    $rmqAuto = ($rmqAutoRes.Output | Select-Object -First 1)
+    if ($rmqAutoRes.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($rmqAuto)) {
         $RabbitContainer = $rmqAuto.Trim()
     } else {
         throw "RabbitMQ container is not running (expected '$RabbitContainer' or container publishing port 5673)."
@@ -162,8 +189,8 @@ if (-not $rmqCheck) {
 if (-not (Test-TcpPort -HostName '127.0.0.1' -Port 5673)) {
     throw 'RabbitMQ AMQP port 127.0.0.1:5673 is not accepting connections.'
 }
-& docker exec $RabbitContainer rabbitmq-diagnostics -q ping
-if ($LASTEXITCODE -ne 0) {
+$rmqPingRes = Invoke-NativeCapture { & docker exec $RabbitContainer rabbitmq-diagnostics -q ping }
+if ($rmqPingRes.ExitCode -ne 0) {
     throw "RabbitMQ diagnostics ping failed inside container '$RabbitContainer'."
 }
 Write-Host "  [OK] RabbitMQ container '$RabbitContainer' is healthy on 127.0.0.1:5673"

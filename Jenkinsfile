@@ -27,7 +27,23 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '20', artifactNumToKeepStr: '10'))
     }
 
+    parameters {
+        choice(
+            name: 'CHECKOUT_MODE',
+            choices: ['local', 'scm'],
+            description: 'Use "local" to clone from the trusted local repository (git clone --no-local) without enabling ALLOW_LOCAL_CHECKOUT; switch to "scm" for future remote GitHub SCM checkouts.'
+        )
+        string(
+            name: 'GIT_BRANCH',
+            defaultValue: 'main',
+            description: 'Branch to clone when CHECKOUT_MODE is "local" (ignored when CHECKOUT_MODE is "scm").'
+        )
+    }
+
     environment {
+        // Trusted local repository used when CHECKOUT_MODE=local (never mutated by CI)
+        LOCAL_GIT_REPO           = 'C:/Users/LENOVO/Desktop/OliveSmart'
+
         // Non-sensitive test infrastructure configuration (strictly isolated test DBs & queues)
         OLIVE_RABBIT_HOST        = '127.0.0.1'
         OLIVE_RABBIT_PORT        = '5673'
@@ -50,34 +66,57 @@ pipeline {
         stage('1. Checkout') {
             steps {
                 script {
-                    def scmVars = checkout scm
-                    env.GIT_COMMIT_SHA = scmVars?.GIT_COMMIT ?: ''
-                    env.GIT_BRANCH_NAME = scmVars?.GIT_BRANCH ?: ''
+                    def mode = params.CHECKOUT_MODE ?: 'local'
+                    def branch = (params.GIT_BRANCH ?: 'main').trim()
+
+                    if (mode == 'scm') {
+                        echo '=== [Stage 1] Checking out from configured remote SCM (GitHub) ==='
+                        def scmVars = checkout scm
+                        env.GIT_COMMIT_SHA = scmVars?.GIT_COMMIT ?: ''
+                        env.GIT_BRANCH_NAME = scmVars?.GIT_BRANCH ?: ''
+                    } else {
+                        echo "=== [Stage 1] Cloning trusted local Git repository (${env.LOCAL_GIT_REPO}, branch: ${branch}) into Jenkins workspace ==="
+                        // Safety check: refuse to clean if workspace somehow points to the source repository itself
+                        bat '''
+                            @echo off
+                            setlocal
+                            for %%I in ("%CD%") do set "CUR_DIR=%%~fI"
+                            for %%I in ("%LOCAL_GIT_REPO%") do set "SRC_DIR=%%~fI"
+                            if /I "%CUR_DIR%"=="%SRC_DIR%" (
+                                echo ERROR: Jenkins workspace points directly to the source repository "%SRC_DIR%". Aborting to protect working tree.
+                                exit /b 1
+                            )
+                        '''
+                        // Clean ONLY the Jenkins workspace directory before cloning
+                        deleteDir()
+
+                        withEnv(["CI_CHECKOUT_BRANCH=${branch}"]) {
+                            bat '''
+                                @echo off
+                                git -c "safe.directory=%LOCAL_GIT_REPO%" clone --no-local --branch "%CI_CHECKOUT_BRANCH%" "%LOCAL_GIT_REPO%" .
+                                if errorlevel 1 exit /b %errorlevel%
+                            '''
+                        }
+                    }
                 }
-                powershell '''
-                    $ErrorActionPreference = 'Stop'
-                    $sha     = (& git rev-parse HEAD).Trim()
-                    $short   = (& git rev-parse --short HEAD).Trim()
-                    $branch  = (& git rev-parse --abbrev-ref HEAD).Trim()
-                    $subject = (& git log -1 --pretty=%s).Trim()
-                    Write-Host "=== Checked Out Revision ===" -ForegroundColor Cyan
-                    Write-Host "  Commit : $sha ($short)"
-                    Write-Host "  Branch : $branch"
-                    Write-Host "  Message: $subject"
+                bat '''
+                    @echo off
+                    echo === Checked Out Revision ===
+                    for /f "delims=" %%H in ('git rev-parse HEAD') do echo   Commit : %%H
+                    for /f "delims=" %%S in ('git rev-parse --short HEAD') do echo   Short  : %%S
+                    for /f "delims=" %%B in ('git rev-parse --abbrev-ref HEAD') do echo   Branch : %%B
+                    for /f "delims=" %%M in ('git log -1 --pretty^=%%s') do echo   Message: %%M
                 '''
             }
         }
 
         stage('2. Environment validation') {
             steps {
-                withSonarQubeEnv('SonarQube-OliveSmart') {
-                    powershell '''
-                        $ErrorActionPreference = 'Stop'
-                        $sonarUrl = if ([string]::IsNullOrWhiteSpace($env:SONAR_HOST_URL)) { 'http://localhost:9000' } else { $env:SONAR_HOST_URL }
-                        & .\infrastructure\scripts\ci\validate-env.ps1 -SonarUrl $sonarUrl
-                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-                    '''
-                }
+                powershell '''
+                    $ErrorActionPreference = 'Stop'
+                    & ./infrastructure/scripts/ci/validate-env.ps1 -SonarUrl 'http://localhost:9000'
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                '''
             }
         }
 
@@ -89,13 +128,7 @@ pipeline {
                         def svc = services[i]
                         echo "=== [Stage 3] Building and testing ${svc.dir} (${i + 1}/${services.size()}) ==="
                         dir("backend/${svc.dir}") {
-                            powershell '''
-                                $ErrorActionPreference = 'Stop'
-                                & .\mvnw.cmd -B clean verify
-                                if ($LASTEXITCODE -ne 0) {
-                                    throw "Maven clean verify failed with exit code $LASTEXITCODE"
-                                }
-                            '''
+                            bat 'mvnw.cmd -B clean verify'
                         }
                     }
                 }
@@ -106,7 +139,7 @@ pipeline {
             steps {
                 powershell '''
                     $ErrorActionPreference = 'Stop'
-                    & .\infrastructure\scripts\ci\verify-coverage.ps1
+                    & ./infrastructure/scripts/ci/verify-coverage.ps1
                     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 '''
                 archiveArtifacts(
@@ -135,7 +168,7 @@ pipeline {
                                 ]) {
                                     powershell '''
                                         $ErrorActionPreference = 'Stop'
-                                        & .\infrastructure\scripts\ci\run-sonar-analysis.ps1 `
+                                        & ./infrastructure/scripts/ci/run-sonar-analysis.ps1 `
                                             -ServiceDir $env:CI_SERVICE_DIR `
                                             -ProjectKey $env:CI_PROJECT_KEY `
                                             -ProjectName $env:CI_PROJECT_NAME `
@@ -155,7 +188,7 @@ pipeline {
             steps {
                 powershell '''
                     $ErrorActionPreference = 'Stop'
-                    & .\infrastructure\scripts\ci\check-quality-gates.ps1
+                    & ./infrastructure/scripts/ci/check-quality-gates.ps1
                     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 '''
             }

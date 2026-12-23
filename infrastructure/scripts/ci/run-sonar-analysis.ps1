@@ -63,6 +63,8 @@ if (Test-Path (Join-Path $servicePath 'target\failsafe-reports')) {
 
 Push-Location $servicePath
 $mvnExit = 0
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
 try {
     & .\mvnw.cmd -B `
         'org.sonarsource.scanner.maven:sonar-maven-plugin:sonar' `
@@ -76,6 +78,7 @@ try {
         "-Dsonar.qualitygate.timeout=$QualityGateTimeoutSeconds"
     $mvnExit = $LASTEXITCODE
 } finally {
+    $ErrorActionPreference = $prevEap
     Pop-Location
 }
 

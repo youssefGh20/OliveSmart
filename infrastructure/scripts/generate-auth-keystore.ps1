@@ -67,20 +67,28 @@ $keytool = if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\key
 }
 
 Write-Host "Generating persistent RSA-2048 PKCS12 keystore at '$keystorePath' (alias '$alias')..."
-& $keytool -genkeypair `
-    -alias $alias `
-    -keyalg RSA `
-    -keysize 2048 `
-    -sigalg SHA256withRSA `
-    -storetype PKCS12 `
-    -keystore $keystorePath `
-    -storepass $keystorePassword `
-    -keypass $keystorePassword `
-    -validity 3650 `
-    -dname 'CN=olivesmart-auth-service, OU=OliveSmart, O=OliveSmart, L=Meknes, C=MA'
+# keytool writes informational status lines to stderr; avoid PowerShell 5.1 NativeCommandError under Stop mode
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+try {
+    & $keytool -genkeypair `
+        -alias $alias `
+        -keyalg RSA `
+        -keysize 2048 `
+        -sigalg SHA256withRSA `
+        -storetype PKCS12 `
+        -keystore $keystorePath `
+        -storepass $keystorePassword `
+        -keypass $keystorePassword `
+        -validity 3650 `
+        -dname 'CN=olivesmart-auth-service, OU=OliveSmart, O=OliveSmart, L=Meknes, C=MA' 2>&1 | ForEach-Object { Write-Host $_.ToString() }
+    $keytoolExit = $LASTEXITCODE
+} finally {
+    $ErrorActionPreference = $prevEap
+}
 
-if ($LASTEXITCODE -ne 0) {
-    throw "keytool failed with exit code $LASTEXITCODE"
+if ($keytoolExit -ne 0) {
+    throw "keytool failed with exit code $keytoolExit"
 }
 
 Write-Host "Persistent JWT signing keystore created successfully."
