@@ -1,0 +1,89 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-olive-50: #F4F7F3;
+  --color-olive-100: #E6EDE4;
+  --color-olive-200: #CBDAC8;
+  --color-olive-500: #558459;
+  --color-olive-600: #426B45;
+  --color-olive-700: #335536;
+  --color-olive-900: #203D2B;
+
+  --color-canvas: #F7F8F5;
+  --color-surface: #FFFFFF;
+  --color-border: #E2E7DE;
+  --color-ink: #1C261F;
+  --color-ink-muted: #526156;
+
+  --color-warning: #D97706;
+  --color-priority: #DC2626;
+  --color-unavailable: #94A3B8;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  ::selection {
+    background-color: #CBDAC8;
+    color: #203D2B;
+  }
+
+  input,
+  textarea,
+  select {
+    caret-color: #426B45;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #426B45;
+    outline-offset: 2px;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Subtle olive-tinted scrollbars */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #F1F3EE;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #C4CFC0;
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #9DB098;
+  }
+}
+
+/* Leaflet map surface polish */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: #ECEFE9;
+  z-index: 0;
+}
+
+.leaflet-control-attribution {
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.88) !important;
+  color: #47554B !important;
+}

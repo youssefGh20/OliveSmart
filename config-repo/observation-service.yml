@@ -1,0 +1,41 @@
+server:
+  port: 8082
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5434/observation_db?currentSchema=olivesmart,public
+    username: olivesmart
+  jpa:
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        default_schema: olivesmart
+  servlet:
+    multipart:
+      max-file-size: 250MB
+      max-request-size: 260MB
+  flyway:
+    enabled: true
+    schemas: olivesmart
+    default-schema: olivesmart
+
+olivesmart:
+  auth:
+    user-audience: olivesmart-api
+    internal-audience: olivesmart-internal
+    client-id: observation-service-client
+    connect-timeout: PT3S
+    read-timeout: PT5S
+  messaging:
+    enabled: ${OLIVE_MESSAGING_ENABLED:true}
+    outbox-poll-ms: 3000
+    confirm-timeout-ms: 5000
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:postgresql://postgres:5432/observation_db?currentSchema=olivesmart,public

@@ -1,0 +1,22 @@
+# Hardened production-style profile (mandatory external config, strict logging, explicit issuer and origins)
+server:
+  address: 0.0.0.0
+
+spring:
+  cloud:
+    config:
+      fail-fast: true
+
+eureka:
+  client:
+    enabled: true
+    registry-fetch-interval-seconds: 15
+  instance:
+    lease-renewal-interval-in-seconds: 30
+    lease-expiration-duration-in-seconds: 90
+
+logging:
+  level:
+    root: WARN
+    com.olivesmart: INFO
+    org.springframework.security: WARN

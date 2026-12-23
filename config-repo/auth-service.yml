@@ -1,0 +1,46 @@
+server:
+  port: 8083
+  forward-headers-strategy: framework
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5434/auth_db?currentSchema=olivesmart_auth
+    username: olivesmart_auth
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: olivesmart_auth
+  flyway:
+    enabled: true
+    schemas: olivesmart_auth
+    default-schema: olivesmart_auth
+
+olivesmart:
+  auth:
+    user-audience: olivesmart-api
+    internal-audience: olivesmart-internal
+    access-token-ttl: PT15M
+    refresh-token-ttl: P7D
+    service-token-ttl: PT10M
+    clients:
+      dev-public:
+        client-id: olivesmart-dev-public
+        redirect-uris: https://oauth.pstmn.io/v1/callback,http://127.0.0.1:8083/dev/callback,http://localhost:8080/dev/callback,http://127.0.0.1:8080/dev/callback,http://localhost:5173/callback,http://localhost:5173/auth/callback,http://127.0.0.1:5173/auth/callback
+        post-logout-redirect-uris: http://localhost:5173/,http://localhost:5173/login,http://127.0.0.1:5173/
+      bff:
+        client-id: olivesmart-bff
+        redirect-uris: https://oauth.pstmn.io/v1/callback,http://localhost:8080/login/oauth2/code/olivesmart,http://127.0.0.1:8080/login/oauth2/code/olivesmart,http://127.0.0.1:8083/dev/callback
+        post-logout-redirect-uris: http://localhost:8080/,http://127.0.0.1:8080/,http://localhost:5173/
+    observation-service:
+      connect-timeout: PT3S
+      read-timeout: PT5S
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:postgresql://postgres:5432/auth_db?currentSchema=olivesmart_auth

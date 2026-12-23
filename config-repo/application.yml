@@ -1,0 +1,37 @@
+# Shared non-sensitive defaults across all OliveSmart Spring Boot microservices.
+# NEVER store database passwords, JWT private keys, keystore passwords, OAuth client secrets, or RabbitMQ passwords here.
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+server:
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+    include-exception: false
+
+eureka:
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+  client:
+    registry-fetch-interval-seconds: 5
+
+olivesmart:
+  messaging:
+    exchange: olivesmart.events
+    dlx: olivesmart.dlx
+
+logging:
+  level:
+    root: INFO
+    com.olivesmart: INFO
+    org.springframework.security: WARN

@@ -1,0 +1,78 @@
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: never
+
+spring:
+  codec:
+    max-in-memory-size: 2MB
+  cloud:
+    gateway:
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: false
+          httpclient:
+            connect-timeout: 5000
+            response-timeout: 30s
+          default-filters:
+            - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials Access-Control-Allow-Methods Access-Control-Allow-Headers Vary, RETAIN_FIRST
+          routes:
+            - id: auth-oauth2-protocol
+              uri: lb://auth-service
+              predicates:
+                - Path=/oauth2/authorize,/oauth2/token,/oauth2/jwks,/oauth2/revoke,/oauth2/introspect,/.well-known/openid-configuration,/.well-known/oauth-authorization-server,/userinfo,/connect/logout,/login,/logout,/error,/default-ui.css,/dev/callback
+              filters:
+                - PreserveHostHeader
+            - id: auth-user-api
+              uri: lb://auth-service
+              predicates:
+                - Path=/api/v1/me,/api/v1/users,/api/v1/users/**
+            - id: observation-imports
+              uri: lb://observation-service
+              predicates:
+                - Path=/api/v1/imports,/api/v1/imports/**,/api/v1/datasets/*/weather-imports
+              metadata:
+                response-timeout: 300000
+                connect-timeout: 10000
+            - id: observation-api
+              uri: lb://observation-service
+              predicates:
+                - Path=/api/v1/areas,/api/v1/areas/**,/api/v1/datasets,/api/v1/datasets/**,/api/v1/pixels/**,/api/v1/observations/**,/api/v1/weather
+            - id: analysis-export
+              uri: lb://analysis-service
+              predicates:
+                - Path=/api/v1/analyses/*/export
+              metadata:
+                response-timeout: 180000
+            - id: analysis-api
+              uri: lb://analysis-service
+              predicates:
+                - Path=/api/v1/analyses,/api/v1/analyses/**,/api/v1/models
+            - id: alert-export
+              uri: lb://alert-service
+              predicates:
+                - Path=/api/v1/alerts/export
+              metadata:
+                response-timeout: 180000
+            - id: alert-api
+              uri: lb://alert-service
+              predicates:
+                - Path=/api/v1/alerts,/api/v1/alerts/**
+
+olivesmart:
+  gateway:
+    user-audience: olivesmart-api
+    cors-allowed-origins: ${OLIVE_AUTH_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+    rate-limit:
+      enabled: true
+      requests-per-second: ${OLIVE_GATEWAY_RATE_LIMIT_RPS:40}
+      burst-capacity: ${OLIVE_GATEWAY_RATE_LIMIT_BURST:80}

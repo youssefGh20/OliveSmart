@@ -1,0 +1,44 @@
+server:
+  port: 8084
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5434/analysis_db?currentSchema=olivesmart_analysis&reWriteBatchedInserts=true
+    username: olivesmart_analysis
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: olivesmart_analysis
+  flyway:
+    enabled: true
+    schemas: olivesmart_analysis
+    default-schema: olivesmart_analysis
+
+olivesmart:
+  analysis:
+    user-audience: olivesmart-api
+    internal-audience: olivesmart-internal
+    client-id: analysis-service-client
+    connect-timeout: PT3S
+    read-timeout: PT5S
+    default-lease-seconds: 120
+    max-lease-seconds: 900
+    default-max-attempts: 3
+  messaging:
+    enabled: ${OLIVE_MESSAGING_ENABLED:true}
+    queue-dataset-imported: analysis.dataset.imported
+    queue-analysis-requested: ml.analysis.requested
+    queue-analysis-completed: alert.analysis.completed
+    queue-analysis-failed: ops.analysis.failed
+    outbox-poll-ms: 2000
+    confirm-timeout-ms: 5000
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:postgresql://postgres:5432/analysis_db?currentSchema=olivesmart_analysis&reWriteBatchedInserts=true

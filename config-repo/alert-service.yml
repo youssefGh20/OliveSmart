@@ -1,0 +1,45 @@
+server:
+  port: 8086
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5434/alert_db?currentSchema=olivesmart_alert&reWriteBatchedInserts=true
+    username: olivesmart_alert
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: olivesmart_alert
+  flyway:
+    enabled: true
+    schemas: olivesmart_alert
+    default-schema: olivesmart_alert
+  rabbitmq:
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: 1
+        default-requeue-rejected: false
+
+olivesmart:
+  alert:
+    user-audience: olivesmart-api
+    client-id: alert-service-client
+    connect-timeout: PT3S
+    read-timeout: PT15S
+    http-max-retries: 3
+    priority-page-size: 500
+    max-delivery-retries: 3
+  messaging:
+    enabled: ${OLIVE_MESSAGING_ENABLED:true}
+    queue-analysis-completed: alert.analysis.completed
+    routing-analysis-completed: analysis.completed.v1
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: jdbc:postgresql://postgres:5432/alert_db?currentSchema=olivesmart_alert&reWriteBatchedInserts=true

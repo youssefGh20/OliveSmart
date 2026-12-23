@@ -1,0 +1,43 @@
+# Local Spring Cloud development profile (all services on loopback, shared Docker Postgres 5434 & RabbitMQ 5673)
+server:
+  address: 127.0.0.1
+
+eureka:
+  instance:
+    prefer-ip-address: true
+    ip-address: 127.0.0.1
+    hostname: localhost
+  client:
+    enabled: true
+    service-url:
+      defaultZone: http://${OLIVE_EUREKA_USER:eureka-client}:${OLIVE_EUREKA_PASSWORD}@127.0.0.1:8761/eureka/
+
+spring:
+  rabbitmq:
+    host: 127.0.0.1
+    port: 5673
+    username: ${OLIVE_RABBIT_USER:olivesmart}
+
+olivesmart:
+  auth:
+    issuer: ${OLIVE_AUTH_ISSUER:http://localhost:8080}
+    base-url: ${OLIVE_AUTH_BASE_URL:http://127.0.0.1:8083}
+    jwk-set-uri: ${OLIVE_AUTH_JWKS_URI:http://127.0.0.1:8083/oauth2/jwks}
+    observation-service:
+      base-url: ${OLIVE_OBSERVATION_BASE_URL:http://127.0.0.1:8082}
+    cors:
+      allowed-origins: ${OLIVE_AUTH_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  analysis:
+    auth-issuer: ${OLIVE_AUTH_ISSUER:http://localhost:8080}
+    auth-base-url: ${OLIVE_AUTH_BASE_URL:http://127.0.0.1:8083}
+    jwk-set-uri: ${OLIVE_AUTH_JWKS_URI:http://127.0.0.1:8083/oauth2/jwks}
+    observation-base-url: ${OLIVE_OBSERVATION_BASE_URL:http://127.0.0.1:8082}
+    ml-base-url: ${OLIVE_ML_BASE_URL:http://127.0.0.1:8085}
+  alert:
+    auth-issuer: ${OLIVE_AUTH_ISSUER:http://localhost:8080}
+    auth-base-url: ${OLIVE_AUTH_BASE_URL:http://127.0.0.1:8083}
+    jwk-set-uri: ${OLIVE_AUTH_JWKS_URI:http://127.0.0.1:8083/oauth2/jwks}
+    analysis-base-url: ${OLIVE_ANALYSIS_BASE_URL:http://127.0.0.1:8084}
+  gateway:
+    auth-issuer: ${OLIVE_AUTH_ISSUER:http://localhost:8080}
+    jwk-set-uri: ${OLIVE_AUTH_JWKS_URI:http://127.0.0.1:8083/oauth2/jwks}

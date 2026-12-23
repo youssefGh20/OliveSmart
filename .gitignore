@@ -2,6 +2,12 @@
 .env.local
 !.env.example
 
+secrets/
+*.p12
+*.jks
+*.pem
+*.key
+
 .idea/
 .vscode/
 *.iml
@@ -11,12 +17,18 @@
 **/dist/
 
 __pycache__/
+**/__pycache__/
 .venv/
+**/.venv/
 *.pyc
 
 data/
+backend/ml-service/artifacts/
 *.zip
 *.csv
 *.joblib
 *.keras
 *.parquet
+infrastructure/config-repo-git/
+logs/
+
