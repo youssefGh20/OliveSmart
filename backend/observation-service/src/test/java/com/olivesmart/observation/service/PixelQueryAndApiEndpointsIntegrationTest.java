@@ -118,14 +118,14 @@ class PixelQueryAndApiEndpointsIntegrationTest {
                         .param("toYear", "2024")
                         .param("limit", "2"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.observations.length()").value(2))
-                .andExpect(jsonPath("$.observations[0].year").value(2023))
-                .andExpect(jsonPath("$.observations[0].week").value(50))
-                .andExpect(jsonPath("$.observations[0].valid").value(true))
-                .andExpect(jsonPath("$.observations[1].year").value(2024))
-                .andExpect(jsonPath("$.observations[1].week").value(15))
-                .andExpect(jsonPath("$.observations[1].valid").value(false))
-                .andExpect(jsonPath("$.observations[1].ndvi").value(nullValue()))
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].year").value(2023))
+                .andExpect(jsonPath("$.items[0].week").value(50))
+                .andExpect(jsonPath("$.items[0].valid").value(true))
+                .andExpect(jsonPath("$.items[1].year").value(2024))
+                .andExpect(jsonPath("$.items[1].week").value(15))
+                .andExpect(jsonPath("$.items[1].valid").value(false))
+                .andExpect(jsonPath("$.items[1].ndvi").value(nullValue()))
                 .andExpect(jsonPath("$.nextCursor").value(202415));
 
         // Page 2 using cursor=202415 returns final row with null nextCursor
@@ -137,8 +137,8 @@ class PixelQueryAndApiEndpointsIntegrationTest {
                         .param("cursor", "202415")
                         .param("limit", "2"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.observations.length()").value(1))
-                .andExpect(jsonPath("$.observations[0].week").value(16))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].week").value(16))
                 .andExpect(jsonPath("$.nextCursor").value(nullValue()));
     }
 
