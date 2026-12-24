@@ -30,6 +30,45 @@ L'application repose sur une **architecture microservices** découplée :
 
 ---
 
+## Aperçu de l'application
+
+### Tableau de bord
+Synthèse agrégée de la zone *Meknès – oliveraies* : suivi des **11 173 pixels**, des **2 128 814 observations valides**, de la tendance annuelle du NDVI moyen (2020–2024) et des exécutions d'analyses V5.
+
+![Tableau de bord OliveSmart](docs/screenshots/tableau-de-bord.png)
+
+### Cartographie interactive (Analyse V5 — Semaine 16 / 2024)
+Affichage haute densité sur Leaflet des 11 173 centroïdes Sentinel-2 avec légende mutuellement exclusive (*Sans consensus d'anomalie*, *Consensus sans priorité soutenue*, *Priorité soutenue*, *Abstention*) et calcul de la surface nominale en priorité soutenue (**117,04 ha**).
+
+![Cartographie interactive Analyse V5](docs/screenshots/cartographie-analyse-v5.png)
+
+### Détail d'un pixel — Détection et prédiction
+Fiche latérale organisée en trois onglets (*Indices spectraux*, *Détection et prédiction*, *Historique*) affichant les coordonnées WGS84, le consensus des familles de modèles et les scores, seuils et résultats de chaque détecteur.
+
+![Détail d'un pixel - Détection et prédiction](docs/screenshots/details-pixel-detection.png)
+
+### Comparaison des modèles V5
+Séparation rigoureuse entre les erreurs de prédiction NDVI (`MAE` et `RMSE`, comparées à la baseline de persistance) et les taux d'alerte des détecteurs d'anomalies, filtrables par partition spatiale (*Zone d'ajustement*, *Réserve spatiale*, *Ensemble des pixels*).
+
+![Comparaison des modèles V5](docs/screenshots/comparaison-modeles.png)
+
+### Alertes prioritaires
+Consultation et filtrage des alertes issues des priorités soutenues par exécution d'analyse, statut et période, avec compteurs agrégés en temps réel et export CSV.
+
+![Alertes prioritaires](docs/screenshots/alertes-prioritaires.png)
+
+### Jeux de données versionnés
+Suivi immuable des versions *Sentinel-2 seul* et *Sentinel-2 + Météo*, empreintes `SHA-256` et statistiques annuelles détaillées sur le calendrier à 52 semaines.
+
+![Jeux de données versionnés](docs/screenshots/jeux-de-donnees.png)
+
+### Gestion des utilisateurs et droits d'accès (ADMIN)
+Administration sécurisée des comptes utilisateurs (hachage `BCrypt`), attribution des rôles (`Administrateur`, `Agronome`, `Lecteur`) et contrôle des zones d'étude autorisées.
+
+![Gestion des utilisateurs et droits d'accès](docs/screenshots/gestion-utilisateurs.png)
+
+---
+
 ## Architecture globale
 
 ### Schéma d'architecture des microservices
@@ -175,7 +214,7 @@ OliveSmart/
 ├── frontend/                  # Application web React + TypeScript + Leaflet (port 5173)
 ├── infrastructure/
 │   └── scripts/               # Scripts PowerShell de démarrage, arrêt, BDD et CI
-├── docs/                      # Documentation technique détaillée
+├── docs/                      # Documentation technique et captures d'écran (`screenshots/`)
 ├── compose.yaml               # Infrastructure Docker (PostgreSQL/PostGIS + RabbitMQ)
 ├── Jenkinsfile                # Pipeline CI multi-microservices (Maven, JaCoCo, SonarQube)
 └── .env.example               # Modèle des variables d'environnement (sans secrets)
