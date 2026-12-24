@@ -1,29 +1,20 @@
 package com.olivesmart.observation.service;
 
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jose.util.JSONObjectUtils;
-import com.olivesmart.observation.client.AuthAccessClient;
+import com.olivesmart.observation.ObservationTestSecurityConfig;
 import com.olivesmart.observation.dto.ImportStatus;
-import com.olivesmart.observation.security.ObservationJwtValidators;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
@@ -38,7 +29,6 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,10 +48,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(ObservationImportAndZipIntegrationTest.TestConfig.class)
+@Import(ObservationTestSecurityConfig.class)
 class ObservationImportAndZipIntegrationTest {
 
-    private static final String ISSUER = "http://127.0.0.1:8083";
     private static final UUID MEKNES_AREA = UUID.fromString("00000000-0000-4000-8000-000000000001");
     private static final UUID OTHER_AREA = UUID.fromString("00000000-0000-4000-8000-000000000002");
     private static final UUID USER_AGRONOME = UUID.fromString("20000000-0000-4000-8000-000000000001");
@@ -72,6 +61,7 @@ class ObservationImportAndZipIntegrationTest {
     @Autowired private ObservationImportService importService;
     @Autowired private ZipObservationLoader zipLoader;
     @Autowired private RSAKey testRsaKey;
+    @Autowired private ObservationTestSecurityConfig.StubAuthAccessClient authClient;
 
     @BeforeEach
     void resetIsolatedTestDatabase() {
@@ -81,6 +71,9 @@ class ObservationImportAndZipIntegrationTest {
         jdbc.execute("TRUNCATE TABLE observation_outbox, weather_daily, acquisition_log, observation, import_job, dataset_version, pixel CASCADE");
         jdbc.update("DELETE FROM study_area WHERE id <> ?", MEKNES_AREA);
         jdbc.update("INSERT INTO study_area(id, name, description) VALUES (?, 'Other zone', 'Test zone')", OTHER_AREA);
+
+        authClient.reset();
+        authClient.grant(USER_AGRONOME, MEKNES_AREA, Set.of("AGRONOME"));
     }
 
     @Test
@@ -342,51 +335,6 @@ class ObservationImportAndZipIntegrationTest {
     }
 
     private String signHumanJwt(UUID userId, List<String> roles) throws Exception {
-        Instant now = Instant.now();
-        var claims = new com.nimbusds.jwt.JWTClaimsSet.Builder()
-                .issuer(ISSUER)
-                .audience("olivesmart-api")
-                .subject(userId.toString())
-                .issueTime(Date.from(now))
-                .expirationTime(Date.from(now.plusSeconds(900)))
-                .claim("token_kind", "user")
-                .claim("roles", roles)
-                .claim("scope", "openid olivesmart.read olivesmart.write")
-                .build();
-        var jwt = new com.nimbusds.jwt.SignedJWT(
-                new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(testRsaKey.getKeyID()).build(),
-                claims);
-        jwt.sign(new RSASSASigner(testRsaKey));
-        return jwt.serialize();
-    }
-
-    @TestConfiguration
-    static class TestConfig {
-        @Bean
-        RSAKey testRsaKey() throws Exception {
-            return new RSAKeyGenerator(2048).keyID("test-import-kid").generate();
-        }
-
-        @Bean("humanJwtDecoder")
-        @Primary
-        JwtDecoder testHumanJwtDecoder(RSAKey testRsaKey) throws Exception {
-            return ObservationJwtValidators.humanJwtDecoderForPublicKey(
-                    testRsaKey.toRSAPublicKey(), ISSUER, "olivesmart-api");
-        }
-
-        @Bean("internalJwtDecoder")
-        @Primary
-        JwtDecoder testInternalJwtDecoder(RSAKey testRsaKey) throws Exception {
-            return ObservationJwtValidators.internalJwtDecoderForPublicKey(
-                    testRsaKey.toRSAPublicKey(), ISSUER, "olivesmart-internal");
-        }
-
-        @Bean
-        @Primary
-        AuthAccessClient stubAuthAccessClient() {
-            return (userId, areaId) -> MEKNES_AREA.equals(areaId)
-                    ? new AuthAccessClient.AccessDecision(true, Set.of("AGRONOME"))
-                    : new AuthAccessClient.AccessDecision(false, Set.of());
-        }
+        return ObservationTestSecurityConfig.signHumanJwt(testRsaKey, userId, roles);
     }
 }

@@ -34,7 +34,7 @@
 		<argLine></argLine>
 		<jacocoArgLine></jacocoArgLine>
 		<jacocoItArgLine></jacocoItArgLine>
-		<jvm.test.args></jvm.test.args>
+		<jvm.test.args>-Xms256m -Xmx1024m -XX:+EnableDynamicAgentLoading</jvm.test.args>
 		<sonar.coverage.jacoco.xmlReportPaths>${project.basedir}/target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 	</properties>
 	<dependencies>

@@ -1,41 +1,30 @@
 package com.olivesmart.observation;
 
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jose.util.JSONObjectUtils;
-import com.olivesmart.observation.client.AuthAccessClient;
-import com.olivesmart.observation.security.ObservationJwtValidators;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Date;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+
+import static com.olivesmart.observation.ObservationTestSecurityConfig.signJwt;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
@@ -47,10 +36,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(ObservationPhase4IntegrationTest.TestSecurityBeans.class)
+@Import(ObservationTestSecurityConfig.class)
 class ObservationPhase4IntegrationTest {
 
-    private static final String ISSUER = "http://127.0.0.1:8083";
+    private static final String ISSUER = ObservationTestSecurityConfig.ISSUER;
     private static final UUID MEKNES_AREA = UUID.fromString("00000000-0000-4000-8000-000000000001");
     private static final UUID OTHER_AREA = UUID.fromString("00000000-0000-4000-8000-000000000002");
 
@@ -62,7 +51,7 @@ class ObservationPhase4IntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private RSAKey testRsaKey;
-    @Autowired private StubAuthAccessClient authClient;
+    @Autowired private ObservationTestSecurityConfig.StubAuthAccessClient authClient;
 
     private UUID meknesDatasetId;
     private UUID otherAreaDatasetId;
@@ -506,96 +495,10 @@ class ObservationPhase4IntegrationTest {
     }
 
     private String signHumanJwt(UUID userId, List<String> roles) throws Exception {
-        Instant now = Instant.now();
-        return signJwt(testRsaKey, ISSUER, "olivesmart-api", userId.toString(),
-                "user", roles, "openid olivesmart.read olivesmart.write", null, now, now.plusSeconds(900));
+        return ObservationTestSecurityConfig.signHumanJwt(testRsaKey, userId, roles);
     }
 
     private String signServiceJwt(String clientId, String scope) throws Exception {
-        Instant now = Instant.now();
-        return signJwt(testRsaKey, ISSUER, "olivesmart-internal", clientId,
-                "service", null, scope, null, now, now.plusSeconds(600));
-    }
-
-    private static String signJwt(
-            RSAKey key, String issuer, String audience, String subject,
-            String tokenKind, List<String> roles, String scope, String azp,
-            Instant iat, Instant exp
-    ) throws Exception {
-        var builder = new com.nimbusds.jwt.JWTClaimsSet.Builder()
-                .issuer(issuer)
-                .audience(audience)
-                .subject(subject)
-                .issueTime(Date.from(iat))
-                .expirationTime(Date.from(exp))
-                .claim("token_kind", tokenKind);
-        if (roles != null) builder.claim("roles", roles);
-        if (scope != null) builder.claim("scope", scope);
-        if (azp != null) builder.claim("azp", azp);
-
-        var jwt = new com.nimbusds.jwt.SignedJWT(
-                new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(),
-                builder.build()
-        );
-        jwt.sign(new RSASSASigner(key));
-        return jwt.serialize();
-    }
-
-    @TestConfiguration
-    static class TestSecurityBeans {
-        @Bean
-        RSAKey testRsaKey() throws Exception {
-            return new RSAKeyGenerator(2048).keyID("test-obs-kid").generate();
-        }
-
-        @Bean("humanJwtDecoder")
-        @Primary
-        JwtDecoder testHumanJwtDecoder(RSAKey testRsaKey) throws Exception {
-            return ObservationJwtValidators.humanJwtDecoderForPublicKey(
-                    testRsaKey.toRSAPublicKey(), ISSUER, "olivesmart-api");
-        }
-
-        @Bean("internalJwtDecoder")
-        @Primary
-        JwtDecoder testInternalJwtDecoder(RSAKey testRsaKey) throws Exception {
-            return ObservationJwtValidators.internalJwtDecoderForPublicKey(
-                    testRsaKey.toRSAPublicKey(), ISSUER, "olivesmart-internal");
-        }
-
-        @Bean
-        @Primary
-        StubAuthAccessClient stubAuthAccessClient() {
-            return new StubAuthAccessClient();
-        }
-    }
-
-    static final class StubAuthAccessClient implements AuthAccessClient {
-        private final Map<String, Set<String>> grants = new HashMap<>();
-        boolean unavailable = false;
-
-        void reset() {
-            grants.clear();
-            unavailable = false;
-        }
-
-        void grant(UUID userId, UUID areaId, Set<String> roles) {
-            grants.put(userId + ":" + areaId, Set.copyOf(roles));
-        }
-
-        void revoke(UUID userId, UUID areaId) {
-            grants.remove(userId + ":" + areaId);
-        }
-
-        @Override
-        public AccessDecision checkAccess(UUID userId, UUID areaId) {
-            if (unavailable) {
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Auth Service unavailable");
-            }
-            Set<String> roles = grants.get(userId + ":" + areaId);
-            if (roles == null) {
-                return new AccessDecision(false, Set.of());
-            }
-            return new AccessDecision(true, roles);
-        }
+        return ObservationTestSecurityConfig.signServiceJwt(testRsaKey, clientId, scope);
     }
 }
