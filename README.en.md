@@ -121,9 +121,9 @@ Invoke-RestMethod -Method Get -Uri "http://localhost:8080/api/v1/models" -Header
 
 ### Preview video
 
-[![OliveSmart preview video — click to open the demo](docs/olivesmart/figures/dashboard-run-stats.jpg)](docs/olivesmart/figures/demo.mp4)
+https://github.com/user-attachments/assets/9de7813d-b3aa-41e7-81e6-bdeae23aeb7e
 
-> [Open the preview video (`docs/olivesmart/figures/demo.mp4` · 1 min 18)](docs/olivesmart/figures/demo.mp4)
+*Local copy: [docs/olivesmart/figures/demo.mp4](docs/olivesmart/figures/demo.mp4) (1 min 18).*
 
 ### Screenshots
 
