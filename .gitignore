@@ -30,6 +30,7 @@ data/
 backend/ml-service/artifacts/
 *.zip
 *.csv
+!docs/olivesmart/resultats/*.csv
 *.joblib
 *.keras
 *.parquet

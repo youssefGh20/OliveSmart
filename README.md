@@ -1,343 +1,311 @@
 # OliveSmart
 
-**Plateforme intelligente de surveillance satellitaire et de détection d'anomalies végétatives des oliveraies (Meknès, Maroc).**
+*Suivre la vigueur des oliviers, repérer les baisses inhabituelles et préparer les visites de terrain.*
 
-Développé par **Youssef Ghafir** et **Zaid Missa**.
+**EMSI Maroc · Projet OLV-4 · Microservices et deep learning · 2026–2027**
 
----
+Français · [English](README.en.md)
 
-## Présentation du projet
+## Présentation
 
-**OliveSmart** combine l'imagerie satellitaire multi-temporelle **Sentinel-2** (indices spectraux `NDVI`, `NDRE`, `NDWI`, `SAVI`), les données météorologiques régionales (**Open-Meteo ERA5**) et des modèles de **Machine Learning / Deep Learning (pipeline V5)** afin de repérer les changements inhabituels de végétation dans les oliveraies de la zone de Meknès.
+Où commencer une inspection quand une oliveraie compte des milliers de points de mesure ? OliveSmart compare chaque pixel Sentinel-2 à son propre historique saisonnier. Une carte permet à l’agronome de localiser une baisse, de consulter les scores qui l’expliquent et de consigner son avis après une visite.
 
-L'application repose sur une **architecture microservices** découplée :
-- **Backend Java / Spring Boot & Spring Cloud** pour la passerelle API, la sécurité OAuth2/OIDC, la gestion des observations satellitaires, l'orchestration des analyses et la gestion des alertes.
-- **Service IA Python / FastAPI** dédié à l'inférence scientifique des modèles entraînés (détection d'anomalies et prédiction NDVI).
-- **Frontend React / TypeScript / Leaflet** offrant un tableau de bord, une carte interactive haute densité, des courbes temporelles par pixel, la comparaison des modèles et un workflow de qualification des alertes.
+L’étude couvre **11 173 pixels** de 20 m × 20 m autour de Meknès, de 2020 à 2024. Sur 2 904 979 observations hebdomadaires, 2 128 814 passent les contrôles de qualité. La démonstration utilise ces données historiques.
 
-> **Intégrité scientifique :** les points affichés correspondent à une grille satellitaire Sentinel-2 d'environ **20 × 20 m** (non cadastrale). Une alerte prioritaire soutenue signale une anomalie à vérifier sur le terrain et ne constitue pas un diagnostic agronomique automatique.
+## Pourquoi OliveSmart ?
 
-### Jeu de données de référence (Meknès, 2020–2024)
+### Suivre chaque pixel
 
-| Indicateur | Valeur |
-|---|---|
-| Pixels suivis (grille 20 × 20 m) | **11 173** |
-| Observations satellitaires totales | **2 904 979** |
-| Observations valides | **2 128 814** |
-| Observations invalides (masquées à `NULL`) | **776 165** |
-| Enregistrements météo quotidiens (ERA5, 2019–2024) | **1 949 jours** |
-| Calendrier scientifique | **52 semaines/an** (à partir du 1er janvier, non ISO) |
+Une moyenne sur toute la parcelle peut masquer une baisse locale. La carte permet de passer de la vue d’ensemble à l’historique d’un pixel et de consulter quatre indices de végétation et d’eau, NDVI, NDRE, NDWI et SAVI.
 
----
+### Tenir compte des nuages et des saisons
 
-## Aperçu de l'application
+Chaque fenêtre couvre six semaines. Si la mesure cible manque ou si moins de trois semaines sont valides, le système s’abstient. Les observations invalides apparaissent comme des lacunes dans les séries.
 
-### Tableau de bord
-Synthèse agrégée de la zone *Meknès – oliveraies* : suivi des **11 173 pixels**, des **2 128 814 observations valides**, de la tendance annuelle du NDVI moyen (2020–2024) et des exécutions d'analyses V5.
+### Choisir les zones à inspecter
 
-![Tableau de bord OliveSmart](docs/screenshots/tableau-de-bord.png)
+Sept détecteurs représentent six familles de votes. Les deux variantes de XGBoost partagent une voix. Le pixel doit réunir au moins trois voix et avoir au moins trois voisins en consensus dans un rayon de 30 m. Deux semaines consécutives répondant à ces critères donnent une **priorité soutenue**. Une abstention interrompt la série.
 
-### Cartographie interactive (Analyse V5 — Semaine 16 / 2024)
-Affichage haute densité sur Leaflet des 11 173 centroïdes Sentinel-2 avec légende mutuellement exclusive (*Sans consensus d'anomalie*, *Consensus sans priorité soutenue*, *Priorité soutenue*, *Abstention*) et calcul de la surface nominale en priorité soutenue (**117,04 ha**).
+### Retrouver l’origine d’une alerte
 
-![Cartographie interactive Analyse V5](docs/screenshots/cartographie-analyse-v5.png)
+Chaque alerte conserve le pixel, la semaine et l’analyse d’origine. L’agronome peut la confirmer, la rejeter ou laisser la décision en attente d’informations. Une confirmation demande une date d’inspection, une référence de preuve et un commentaire.
 
-### Détail d'un pixel — Détection et prédiction
-Fiche latérale organisée en trois onglets (*Indices spectraux*, *Détection et prédiction*, *Historique*) affichant les coordonnées WGS84, le consensus des familles de modèles et les scores, seuils et résultats de chaque détecteur.
+### Lancer une analyse en arrière-plan
 
-![Détail d'un pixel - Détection et prédiction](docs/screenshots/details-pixel-detection.png)
+Le navigateur reçoit un identifiant de suivi. RabbitMQ transmet la demande au service Python, qui renvoie les résultats par lots. L’utilisateur peut quitter la page et retrouver l’exécution dans **Analyses**.
 
-### Comparaison des modèles V5
-Séparation rigoureuse entre les erreurs de prédiction NDVI (`MAE` et `RMSE`, comparées à la baseline de persistance) et les taux d'alerte des détecteurs d'anomalies, filtrables par partition spatiale (*Zone d'ajustement*, *Réserve spatiale*, *Ensemble des pixels*).
+## Technologies
 
-![Comparaison des modèles V5](docs/screenshots/comparaison-modeles.png)
+![Java 21](https://img.shields.io/badge/Java_21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?style=for-the-badge&logo=scikitlearn&logoColor=white)
+![XGBoost](https://img.shields.io/badge/XGBoost-30556C?style=for-the-badge)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-FF6600?style=for-the-badge&logo=rabbitmq&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Leaflet](https://img.shields.io/badge/Leaflet-199900?style=for-the-badge&logo=leaflet&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Maven](https://img.shields.io/badge/Maven-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white)
+![Jenkins](https://img.shields.io/badge/Jenkins-D24939?style=for-the-badge&logo=jenkins&logoColor=white)
+![SonarQube](https://img.shields.io/badge/SonarQube-4E9BCD?style=for-the-badge&logo=sonarqubeserver&logoColor=white)
 
-### Alertes prioritaires
-Consultation et filtrage des alertes issues des priorités soutenues par exécution d'analyse, statut et période, avec compteurs agrégés en temps réel et export CSV.
+## Architecture logicielle
 
-![Alertes prioritaires](docs/screenshots/alertes-prioritaires.png)
+![Les huit services OliveSmart, la passerelle, les bases PostgreSQL et les flux RabbitMQ](docs/olivesmart/figures/architecture.png)
 
-### Jeux de données versionnés
-Suivi immuable des versions *Sentinel-2 seul* et *Sentinel-2 + Météo*, empreintes `SHA-256` et statistiques annuelles détaillées sur le calendrier à 52 semaines.
+| Composant | Port | Rôle |
+| --- | --- | --- |
+| `api-gateway` | 8080 | Achemine les requêtes du client React et applique les contrôles d’accès. |
+| `auth-service` | 8083 | Gère les comptes, les rôles, les jetons et les droits par zone. |
+| `observation-service` | 8082 | Importe et versionne les observations, la météo et les statistiques. |
+| `analysis-service` | 8084 | Planifie les calculs et conserve les scores, les prévisions et les métriques. |
+| `ml-service` | 8085 | Exécute les modèles V5 en Python et calcule le consensus. |
+| `alert-service` | 8086 | Enregistre les priorités et l’historique des avis. |
+| `discovery-server` | 8761 | Répertorie les instances des services Spring avec Eureka. |
+| `config-server` | 8888 | Distribue la configuration Spring par environnement. |
 
-![Jeux de données versionnés](docs/screenshots/jeux-de-donnees.png)
+Le [diagramme de séquence](docs/olivesmart/figures/sequence.png) suit une demande depuis le navigateur jusqu’aux alertes. Les appels REST servent aux consultations et aux transferts de lots. Les événements `analysis.requested.v1` et `analysis.completed.v1` déclenchent respectivement le calcul et la création des alertes.
 
-### Gestion des utilisateurs et droits d'accès (ADMIN)
-Administration sécurisée des comptes utilisateurs (hachage `BCrypt`), attribution des rôles (`Administrateur`, `Agronome`, `Lecteur`) et contrôle des zones d'étude autorisées.
+## Sommaire
 
-![Gestion des utilisateurs et droits d'accès](docs/screenshots/gestion-utilisateurs.png)
-
----
-
-## Architecture globale
-
-### Schéma d'architecture des microservices
-
-```mermaid
-flowchart TB
-    User["Utilisateur (Navigateur)"] --> Frontend["Frontend React + Vite + Leaflet (Port 5173)"]
-    Frontend -->|"HTTPS / HTTP + JWT OAuth2"| Gateway["API Gateway - Spring Cloud Gateway (Port 8080)"]
-
-    subgraph InfraCloud["Infrastructure Spring Cloud"]
-        Config["Config Server - Depot Git (Port 8888)"]
-        Eureka["Discovery Server - Eureka (Port 8761)"]
-    end
-
-    Gateway -->|"Routage lb:// via Eureka"| Auth["Auth Service - OAuth2 / OIDC (Port 8083)"]
-    Gateway -->|"Routage lb:// via Eureka"| Obs["Observation Service (Port 8082)"]
-    Gateway -->|"Routage lb:// via Eureka"| Analysis["Analysis Service (Port 8084)"]
-    Gateway -->|"Routage lb:// via Eureka"| Alert["Alert Service (Port 8086)"]
-
-    Obs -.->|"Verification acces zone"| Auth
-    Analysis -.->|"Verification acces zone"| Auth
-    Alert -.->|"Verification acces zone"| Auth
-
-    Analysis -->|"Evenement analysis.requested.v1"| Rabbit["RabbitMQ (Port 5673 / UI 15673)"]
-    Rabbit -->|"Consommation asynchrone"| ML["ML Service - Python FastAPI V5 (Port 8085)"]
-    ML -->|"Lecture donnees internes (JWT technique)"| Obs
-    ML -->|"Envoi lots de resultats et metriques"| Analysis
-    Analysis -->|"Evenement analysis.completed.v1"| Rabbit
-    Rabbit -->|"Creation automatique d alertes"| Alert
-    Alert -->|"Lecture priorites soutenues"| Analysis
-
-    subgraph Databases["PostgreSQL + PostGIS (Port 5434) - Bases isolees"]
-        DBAuth[("auth_db")]
-        DBObs[("observation_db")]
-        DBAnalysis[("analysis_db")]
-        DBAlert[("alert_db")]
-    end
-
-    Auth --> DBAuth
-    Obs --> DBObs
-    Analysis --> DBAnalysis
-    Alert --> DBAlert
-
-    Auth -.-> Config
-    Obs -.-> Config
-    Analysis -.-> Config
-    Alert -.-> Config
-    Gateway -.-> Config
-
-    Auth -.-> Eureka
-    Obs -.-> Eureka
-    Analysis -.-> Eureka
-    Alert -.-> Eureka
-    Gateway -.-> Eureka
-```
-
-### Flux asynchrone d'une analyse et génération d'alertes
-
-```mermaid
-sequenceDiagram
-    actor Agro as Agronome (Frontend)
-    participant GW as API Gateway
-    participant Auth as Auth Service
-    participant Ana as Analysis Service
-    participant MQ as RabbitMQ
-    participant ML as ML Service (Python V5)
-    participant Obs as Observation Service
-    participant Alrt as Alert Service
-
-    Agro->>GW: POST /api/v1/analyses (JWT humain)
-    GW->>Ana: Transmet la requete
-    Ana->>Auth: Verifie role AGRONOME + droit sur la zone
-    Ana->>Ana: Cree l execution (analysis_run) + outbox
-    Ana-->>Agro: 202 Accepted (identifiant d analyse)
-    Ana->>MQ: Publie analysis.requested.v1
-    MQ->>ML: Delivre la demande d analyse
-    ML->>Obs: Recupere observations + meteo (pagination par curseur)
-    ML->>ML: Pretraitement V5 + 4 detecteurs + 2 predicteurs XGBoost
-    ML->>Ana: Envoie les resultats par lots + metriques
-    Ana->>MQ: Publie analysis.completed.v1
-    MQ->>Alrt: Delivre l evenement de fin d analyse
-    Alrt->>Ana: Recupere les pixels en priorite soutenue
-    Alrt->>Alrt: Cree les alertes (statut OPEN) + journal d audit
-```
+- [Présentation](#présentation)
+- [Architecture logicielle](#architecture-logicielle)
+- [Documentation de l’API](#documentation-de-lapi)
+- [Captures d’écran](#captures-décran)
+- [Démarrage](#démarrage)
+  - [Prérequis](#prérequis)
+  - [Installation](#installation)
+- [Utilisation](#utilisation)
+- [Étude de deep learning](#étude-de-deep-learning)
+- [Tests et intégration continue](#tests-et-intégration-continue)
+- [Documents](#documents)
+- [Contribuer](#contribuer)
+- [Contact](#contact)
+- [Licence](#licence)
 
 ---
 
-## Rôle de chaque microservice
+## Documentation de l’API
 
-| Service | Technologie | Port | Base de données | Responsabilité principale |
-|---|---|---|---|---|
-| **frontend** | React, TypeScript, Vite, Tailwind, Leaflet, Recharts | `5173` | — | Interface utilisateur en français : tableau de bord, carte interactive, séries temporelles, analyses, comparaison de modèles, alertes et gestion des utilisateurs. |
-| **api-gateway** | Spring Cloud Gateway, Spring Security | `8080` | — | Point d'entrée unique public : routage dynamique vers les services via Eureka, gestion CORS et proxying OAuth2/OIDC. |
-| **config-server** | Spring Cloud Config Server | `8888` | Dépôt Git local | Centralisation versionnée des configurations non sensibles (`config-repo/`) par service et par profil (`local`, `docker`, `prod`). |
-| **discovery-server** | Spring Cloud Netflix Eureka | `8761` | — | Annuaire de services : enregistrement, battements de cœur (heartbeats) et découverte dynamique des instances. |
-| **auth-service** | Spring Boot, Spring Security OAuth2 Authorization Server | `8083` | `auth_db` | Authentification OAuth2/OIDC (Authorization Code + PKCE S256 et Client Credentials), émission de JWT signés RS256, gestion des utilisateurs, rôles (`ADMIN`, `AGRONOME`, `LECTEUR`), autorisations par zone d'étude et audit. |
-| **observation-service** | Spring Boot, Spring JDBC, Flyway, PostGIS | `8082` | `observation_db` | Import asynchrone d'archives ZIP Sentinel-2 et de CSV météo, versionnage immuable des jeux de données, masquage qualité (`observation_ml`), API cartographique GeoJSON paginée, statistiques et séries temporelles par pixel. |
-| **analysis-service** | Spring Boot, Spring Data JPA, Spring AMQP, Flyway | `8084` | `analysis_db` | Orchestration des exécutions d'analyses (idempotence, baux d'exécution, lots de résultats dédupliqués, métriques, inbox/outbox fiable) et exposition des résultats géographiques et statistiques. |
-| **ml-service** | Python, FastAPI, PyTorch, Scikit-learn, XGBoost, Pika | `8085` | — | Chargement des modèles V5 entraînés (`Isolation Forest`, `One-Class SVM`, `Autoencoder`, `LSTM-AE`, `XGBoost` avec/sans météo), prétraitement saisonnier, calcul du consensus, des priorités soutenues et des métriques. |
-| **alert-service** | Spring Boot, Spring Data JPA, Spring AMQP, Flyway | `8086` | `alert_db` | Création automatique et idempotente des alertes à partir des priorités soutenues, filtrage, statistiques agrégées, qualification par les agronomes (`CONFIRMED`, `REJECTED`, `INDETERMINATE`), historique immuable des revues, audit et export CSV. |
+La passerelle expose les routes métier sous `http://localhost:8080/api/v1`. Les appels nécessitent un jeton d’accès OAuth 2.0. Le rôle et les droits sur la zone sont contrôlés côté serveur.
 
----
+| Méthode et chemin relatif | Résultat |
+| --- | --- |
+| `GET /me` | Consulter son profil. |
+| `GET /areas` | Lister les zones autorisées. |
+| `GET /datasets/{id}/stats` | Vérifier la qualité et la couverture. |
+| `POST /imports` | Importer une archive satellitaire. |
+| `POST /datasets/{id}/weather-imports` | Créer une version enrichie par la météo. |
+| `GET /observations/map` | Afficher une couche pour une semaine. |
+| `GET /pixels/{id}/series` | Retrouver les mesures d’un pixel. |
+| `GET /models` | Consulter le catalogue de modèles. |
+| `POST /analyses` | Lancer un calcul avec un en-tête `Idempotency-Key`. |
+| `GET /analyses/{id}` | Suivre l’avancement. |
+| `GET /analyses/{id}/map` | Afficher les résultats géographiques. |
+| `GET /analyses/{id}/metrics` | Comparer les méthodes par période et partition. |
+| `GET /alerts` | Filtrer les alertes. |
+| `PATCH /alerts/{id}/review` | Enregistrer un avis avec `expectedRevision`. |
+| `GET /alerts/export` | Exporter la sélection au format CSV. |
 
-## Comment fonctionne OliveSmart ?
-
-1. **Authentification et contrôle d'accès strict**
-   - Toutes les requêtes du navigateur transitent exclusivement par l'**API Gateway (`http://localhost:8080`)**.
-   - Les utilisateurs s'authentifient via le flux **OAuth2 / OIDC Authorization Code + PKCE (S256)** et reçoivent un jeton **JWT RS256** (`olivesmart-api`).
-   - Les appels inter-services utilisent des jetons techniques séparés (`client_credentials`, audience `olivesmart-internal`) avec des portées précises (`access:read`, `dataset:read`, `model:read`, `run:execute`, `result:read`).
-   - Les rôles sont additifs et l'accès aux données est systématiquement vérifié par **zone d'étude** :
-     - **`ADMIN`** : gère les utilisateurs, les rôles et les autorisations de zones (ne contourne jamais les autorisations de zone).
-     - **`AGRONOME`** : consulte les données autorisées, importe des archives satellitaires/météo, lance des analyses V5 et qualifie les alertes.
-     - **`LECTEUR`** : consulte les tableaux de bord, cartes, analyses, alertes et exports CSV des zones qui lui sont attribuées.
-
-2. **Gestion immuable des jeux de données**
-   - Un jeu de données satellitaires `READY` n'est jamais modifié en place. L'importation de données météorologiques crée une **nouvelle version enrichie** qui référence la version satellitaire parente.
-   - Les mesures invalides (nuages, masques QA) ne sont jamais remplacées par zéro : la vue `observation_ml` les expose avec `valid = false` et des indices spectraux à `NULL`.
-
-3. **Pipeline scientifique V5 (Machine Learning & Deep Learning)**
-   - Pour chaque pixel et chaque semaine évaluable, `ml-service` applique la référence saisonnière sauvegardée, construit les fenêtres temporelles de 6 semaines et exécute les 4 détecteurs d'anomalies et les 2 prédicteurs NDVI (`XGBoost` avec et sans météo, comparés à la baseline de persistance).
-   - Seules les positions répondant aux critères de **priorité soutenue** génèrent des alertes dans `alert-service`.
-
-4. **Qualité logicielle et intégration continue (CI)**
-   - Le dépôt inclut un pipeline déclaratif `Jenkinsfile` couvrant les 7 microservices Java : tests automatisés sur bases de test isolées (`*_test_db`), couverture de code **JaCoCo** et analyse statique + Quality Gate **SonarQube**.
-
----
-
-## Structure du dépôt
-
-```text
-OliveSmart/
-├── backend/
-│   ├── api-gateway/           # Passerelle API (port 8080)
-│   ├── config-server/         # Serveur de configuration (port 8888)
-│   ├── discovery-server/      # Serveur Eureka (port 8761)
-│   ├── auth-service/          # Service d'authentification OAuth2/OIDC (port 8083)
-│   ├── observation-service/   # Service observations & cartes GeoJSON (port 8082)
-│   ├── analysis-service/      # Service d'orchestration d'analyses (port 8084)
-│   ├── alert-service/         # Service de gestion des alertes (port 8086)
-│   ├── ml-service/            # Service Python FastAPI V5 (port 8085)
-│   └── pom.xml                # POM multi-modules Maven
-├── config-repo/               # Fichiers de configuration centralisés (YAML)
-├── frontend/                  # Application web React + TypeScript + Leaflet (port 5173)
-├── infrastructure/
-│   └── scripts/               # Scripts PowerShell de démarrage, arrêt, BDD et CI
-├── docs/                      # Documentation technique et captures d'écran (`screenshots/`)
-├── compose.yaml               # Infrastructure Docker (PostgreSQL/PostGIS + RabbitMQ)
-├── Jenkinsfile                # Pipeline CI multi-microservices (Maven, JaCoCo, SonarQube)
-└── .env.example               # Modèle des variables d'environnement (sans secrets)
-```
-
----
-
-## Comment lancer le projet simplement (Windows PowerShell)
-
-### 1. Prérequis
-
-Avant de démarrer, vérifiez que vous disposez de :
-- **Docker Desktop** lancé et actif.
-- **Java 21+** installé.
-- **Node.js 20+** et **npm** installés.
-- L'environnement virtuel Python du service ML (`backend\ml-service\.venv`).
-- Un fichier **`.env`** à la racine du projet (copié depuis `.env.example` avec vos identifiants locaux).
-
-> **Important :** ne lancez jamais `docker compose down -v`. Cette commande supprime les volumes PostgreSQL et efface définitivement les 2,9 millions d'observations satellitaires, les données météo, les utilisateurs, les analyses V5 et les alertes.
-
-### 2. Démarrage complet en 2 terminaux
-
-#### Terminal 1 — Démarrer toute l'infrastructure et les 8 microservices backend
-
-Depuis la racine du projet :
+Exemple de lecture dans PowerShell avec un jeton valide fourni à la session via `OLIVE_ACCESS_TOKEN`.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\infrastructure\scripts\start-backend.ps1
+$headers = @{ Authorization = "Bearer $env:OLIVE_ACCESS_TOKEN" }
+Invoke-RestMethod -Method Get -Uri "http://localhost:8080/api/v1/models" -Headers $headers
 ```
 
-Ce script s'occupe automatiquement de :
-1. Démarrer les conteneurs Docker **PostgreSQL/PostGIS** (`5434`) et **RabbitMQ** (`5673`) sans supprimer les données.
-2. Synchroniser le dépôt Git local de configuration (`config-repo/`).
-3. Lancer les **8 microservices** dans le bon ordre (`config-server` → `discovery-server` → `auth-service` → `observation-service` → `analysis-service` → `alert-service` → `ml-service` → `api-gateway`).
-4. Attendre que chaque service soit prêt (`UP`) et enregistré dans Eureka.
+### Captures d’écran
 
-**Options utiles :**
-- Recompiler les services Java après une modification du code :
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File .\infrastructure\scripts\start-backend.ps1 -Rebuild
-  ```
-- Économiser de la mémoire RAM si vous ne lancez pas de nouvelles analyses ML en temps réel :
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File .\infrastructure\scripts\start-backend.ps1 -DisableMlWorker
-  ```
+#### Tableau de bord et historique des analyses
 
-#### Terminal 2 — Démarrer l'interface web (Frontend)
+![Tableau de bord et historique des analyses](docs/olivesmart/figures/dashboard-run-stats.jpg)
+
+#### Carte de Meknès et détail des sept scores pour un pixel
+
+![Carte de Meknès et détail des sept scores pour un pixel](docs/olivesmart/figures/pixel-detection.jpg)
+
+#### Prévision du NDVI et taux de signalement par détecteur
+
+![Prévision du NDVI et taux de signalement par détecteur](docs/olivesmart/figures/model-comparison-adjustment.jpg)
+
+#### Alertes de la semaine du 23 décembre 2024
+
+![Alertes de la semaine du 23 décembre 2024](docs/olivesmart/figures/alerts-date-filter.jpg)
+
+Fonds de carte © [contributeurs OpenStreetMap](https://www.openstreetmap.org/copyright).
+
+---
+
+## Démarrage
+
+### Prérequis
+
+- Windows avec PowerShell, Git et Docker Desktop avec Compose v2.
+- JDK 21, Python avec `venv` et Node.js 20 avec npm.
+- Dépôt de l’application OliveSmart et paramètres locaux. Les fichiers de documentation seuls ne permettent pas de lancer les services.
+- Pour reproduire l’étude de Meknès, prévoir `olive_data.zip` et les artefacts V5 associés à la version du service ML.
+
+### Installation
+
+Ouvrez PowerShell à la racine du dépôt, dans le dossier contenant `compose.yaml`. Si votre environnement est déjà configuré, passez directement à [Utilisation](#utilisation).
+
+**1. Préparer les deux fichiers de configuration**
 
 ```powershell
-cd frontend
-npm install
+if (-not (Test-Path .\.env)) { Copy-Item .\.env.example .\.env }
+if (-not (Test-Path .\frontend\.env)) { Copy-Item .\frontend\.env.example .\frontend\.env }
+```
+
+Renseignez les secrets dans le `.env` racine avant de démarrer PostgreSQL. Le frontend utilise `http://localhost:8080` comme passerelle et `http://localhost:5173/auth/callback` comme URL de retour OAuth. Gardez les mots de passe et le fichier `secrets/auth-jwt.p12` hors de Git.
+
+**2. Démarrer les dépendances et initialiser les services**
+
+```powershell
+docker compose up -d postgres rabbitmq
+docker compose ps
+```
+
+Une fois PostgreSQL et RabbitMQ prêts, exécutez les scripts du dépôt.
+
+```powershell
+.\infrastructure\scripts\provision-auth-db.ps1
+.\infrastructure\scripts\provision-analysis-db.ps1
+.\infrastructure\scripts\provision-alert-db.ps1
+.\infrastructure\scripts\generate-auth-keystore.ps1
+.\infrastructure\scripts\init-config-repo.ps1
+```
+
+**3. Installer les dépendances Python et React**
+
+```powershell
+python -m venv .\backend\ml-service\.venv
+.\backend\ml-service\.venv\Scripts\python.exe -m pip install -r .\backend\ml-service\requirements.txt
+npm --prefix .\frontend install
+```
+
+Préparez ensuite les poids et paramètres dans `backend/ml-service/artifacts/v5/`. Suivez les instructions de `backend/ml-service/README.md` pour fournir l’archive de confiance `olive_results_v5.zip` au script `infrastructure/scripts/extract-v5-artifacts.ps1` et vérifier ses empreintes.
+
+## Utilisation
+
+**Terminal 1 · Backend**
+
+```powershell
+docker compose up -d postgres rabbitmq
+.\infrastructure\scripts\start-backend.ps1 -Rebuild
+```
+
+**Terminal 2 · Interface React**, depuis la racine du dépôt
+
+```powershell
+Set-Location .\frontend
 npm run dev
 ```
 
-*(La commande `npm install` n'est nécessaire que lors de la première installation ou après une mise à jour de `package.json`.)*
+Ouvrez [OliveSmart](http://localhost:5173). Pour la démonstration, utilisez un compte `AGRONOME` habilité à accéder à Meknès.
 
-### 3. Accéder à l'application et se connecter
+1. Dans **Jeux de données**, sélectionnez la version Sentinel-2 enrichie par la météo. Sur une base vide, importez d’abord l’archive satellite puis le [CSV météo](docs/olivesmart/resultats/weather_daily.csv).
+2. Dans **Analyses**, ouvrez une exécution V5 terminée ou lancez une analyse de 2024, semaines 6 à 52.
+3. Dans **Cartographie**, sélectionnez **Analyse V5 → S16 · 15/04/2024**. Cliquez sur un pixel rouge pour consulter les votes.
+4. Dans **Alertes**, sélectionnez la même exécution et filtrez par semaine. Réservez les confirmations aux inspections documentées.
 
-1. Ouvrez **`http://localhost:5173/`** dans votre navigateur.
-2. Cliquez sur **Se connecter** (vous êtes redirigé vers la page de connexion via l'API Gateway `http://localhost:8080/login`).
-3. Connectez-vous avec le compte administrateur défini dans votre fichier local `.env` (`OLIVE_AUTH_BOOTSTRAP_ADMIN_EMAIL` / `OLIVE_AUTH_BOOTSTRAP_ADMIN_PASSWORD`), ou avec un compte `AGRONOME` / `LECTEUR` créé depuis l'onglet **Utilisateurs**.
+**Arrêt sans perte des données**
 
-### 4. Arrêter proprement le projet
+Arrêtez le frontend avec `Ctrl+C` puis exécutez ces commandes depuis la racine du dépôt.
 
-1. Dans le **Terminal 2** (Frontend) : appuyez sur `Ctrl + C`.
-2. Depuis la racine du projet, arrêtez les 8 microservices backend :
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\infrastructure\scripts\stop-backend.ps1
-   ```
-3. *(Optionnel)* Arrêtez les conteneurs Docker en conservant toutes les données :
-   ```powershell
-   docker compose stop
-   ```
+```powershell
+.\infrastructure\scripts\stop-backend.ps1
+docker compose stop postgres rabbitmq
+```
+
+> **Attention** — `docker compose down -v` supprime les volumes du projet et peut effacer les observations, les utilisateurs et les analyses.
 
 ---
 
-## Récapitulatif des ports et accès
+## Étude de deep learning
 
-| Composant | Adresse locale | Remarque |
-|---|---|---|
-| **Application Web (Frontend)** | `http://localhost:5173` | Point d'accès principal utilisateur |
-| **API Gateway** | `http://localhost:8080` | Point d'entrée unique des API et OAuth2 |
-| **Tableau de bord Eureka** | `http://127.0.0.1:8761` | Identifiants dans `.env` (`OLIVE_EUREKA_*`) |
-| **Config Server** | `http://127.0.0.1:8888` | Dépôt Git local de configuration |
-| **Interface RabbitMQ** | `http://127.0.0.1:15673` | Identifiants dans `.env` (`OLIVE_RABBIT_*`) |
-| **PostgreSQL + PostGIS** | `127.0.0.1:5434` | Bases : `auth_db`, `observation_db`, `analysis_db`, `alert_db` |
-| **Services internes** | `8082` (Observation), `8083` (Auth), `8084` (Analysis), `8085` (ML), `8086` (Alert) | Accessibles en interne derrière la Gateway |
+### Prévoir le NDVI
+
+L’étude V5 utilise 2020–2021 comme référence saisonnière, 2022 pour le réglage, 2023 pour calibrer les seuils et 2024 pour l’évaluation rétrospective. Les résultats ci-dessous portent sur **53 954 fenêtres de la réserve spatiale** en 2024. Une erreur plus faible indique une meilleure prévision.
+
+| Prédicteur | MAE | RMSE |
+| --- | --- | --- |
+| **Persistance** | **0,04316** | **0,06489** |
+| XGBoost avec météo | 0,06309 | 0,08467 |
+| XGBoost sans météo | 0,06333 | 0,08667 |
+| Médiane saisonnière | 0,07271 | 0,09830 |
+
+La persistance reprend la dernière valeur valide des cinq semaines précédentes. Elle obtient ici la plus faible erreur de prévision. Elle ne participe pas au vote des détecteurs.
+
+### Détecter les changements
+
+La V5 compare le z-score saisonnier, Isolation Forest, One-Class SVM, deux autoencodeurs (dense et LSTM) et deux régressions XGBoost (avec et sans météo). Les seuils sont fixés au 95ᵉ percentile des scores de 2023 dans la zone d’ajustement.
+
+- **420 475** fenêtres évaluables sur 525 131 positions entre les semaines 6 et 52 de 2024.
+- **17 820** priorités soutenues sur la période. Un pixel peut être compté plusieurs semaines.
+- **2 926** pixels prioritaires la semaine du 15 avril, soit **117,04 ha** sur la grille nominale.
+
+Les alertes désignent des zones à vérifier. Sans observations de terrain indépendantes, leur fréquence ne mesure pas la précision d’un diagnostic.
+
+### Reproduire l’étude dans Google Colab
+
+1. Téléchargez le [notebook V5](docs/olivesmart/documents/OliveSmart_V5.ipynb) et importez-le dans [Google Colab](https://colab.research.google.com/).
+2. Dans le panneau **Fichiers**, déposez l’archive source sous `/content/olive_data.zip`. Le notebook lit les fichiers `olive_pixels_*.csv` et ignore `olive_weeks_log.csv`.
+3. Pour réutiliser la météo de référence, déposez aussi [weather_daily.csv](docs/olivesmart/resultats/weather_daily.csv) et réglez `WEATHER_CSV` sur `'/content/weather_daily.csv'`.
+4. Exécutez les cellules dans l’ordre et récupérez `olive_results_v5.zip`. Comparez les sorties aux [résultats de référence](docs/olivesmart/resultats/).
+
+## Tests et intégration continue
+
+Jenkins fonctionne sur [le poste Windows](http://localhost:8090) et [SonarQube](http://localhost:9000) dans Docker. Le pipeline `OliveSmart-CI` récupère la révision Git, vérifie l’environnement, exécute les tests Maven, collecte les rapports JaCoCo puis lance l’analyse SonarQube et consulte le *Quality Gate*.
+
+La [campagne Java du 23 décembre 2026](docs/olivesmart/resultats/resultats_tests_jacoco.csv) compte **96 tests réussis** sur sept services et **77,8 %** de couverture des lignes (3 940 sur 5 063). Ce relevé exclut Python et React.
+
+Exemples de tests locaux depuis la racine du projet, avec les bases de test et les variables d’environnement configurées.
+
+```powershell
+Push-Location .\backend\observation-service
+.\mvnw.cmd clean verify
+Pop-Location
+
+Push-Location .\backend\ml-service
+.\.venv\Scripts\python.exe -m pytest -q
+Pop-Location
+
+Push-Location .\frontend
+npm run typecheck
+npm test
+npm run build
+Pop-Location
+```
+
+## Documents
+
+| Document | Liens |
+| --- | --- |
+| Rapport final | [Article de huit pages](docs/olivesmart/documents/rapport.pdf) |
+| Étude scientifique | [PDF](docs/olivesmart/documents/etude-ia.pdf) · [Notebook V5](docs/olivesmart/documents/OliveSmart_V5.ipynb) |
+| Architecture | [Microservices](docs/olivesmart/figures/architecture.png) · [Séquence](docs/olivesmart/figures/sequence.png) |
+| Résultats V5 | [Prévisions](docs/olivesmart/resultats/xgb_regression_metrics.csv) · [Détecteurs](docs/olivesmart/resultats/comparison.csv) · [Seuils](docs/olivesmart/resultats/thresholds.csv) |
+| Validation | [Injections simulées](docs/olivesmart/resultats/synthetic.csv) · [Bilan hebdomadaire](docs/olivesmart/resultats/spatial_weekly_summary.csv) |
+
+## Contribuer
+
+Créez une branche à partir de votre fork, ajoutez les tests associés et ouvrez une pull request. Pour une modification de V5, indiquez le jeu de données, les semaines et la partition utilisés pour la comparaison.
+
+## Contact
+
+**Youssef Ghafir** · **Zaid Missa**  
+École Marocaine des Sciences de l’Ingénieur (EMSI), Maroc
+
+Pour signaler un problème, ouvrez une *issue* dans le dépôt avec les étapes de reproduction. Retirez les jetons et les identifiants des journaux avant de les joindre.
+
+## Licence
+
+La licence du code reste à préciser. Les données Sentinel-2 (Copernicus), les données météo ERA5 obtenues via Open-Meteo et les fonds OpenStreetMap conservent leurs conditions d’utilisation respectives.
 
 ---
 
-## Lancer les tests automatisés
-
-- **Microservices Java** (dans le dossier du service souhaité, après chargement des variables `.env` pour les tests de base isolée `*_test_db`) :
-  ```powershell
-  .\mvnw.cmd -B clean verify
-  ```
-- **Service ML Python** :
-  ```powershell
-  cd backend\ml-service
-  .\.venv\Scripts\pytest.exe
-  ```
-- **Frontend (vérification TypeScript et tests unitaires)** :
-  ```powershell
-  cd frontend
-  npm run typecheck
-  npm test
-  ```
-
----
-
-## Dépannage rapide
-
-- **Consulter les journaux (logs) :** tous les journaux des services backend sont enregistrés dans `logs\<nom-du-service>.out.log` et `logs\<nom-du-service>.err.log`.
-- **Modification d'un fichier dans `config-repo/` :** resynchronisez la configuration avant de relancer le backend :
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File .\infrastructure\scripts\init-config-repo.ps1
-  ```
-- **Erreur `403` sur `/login` après un redémarrage du backend :** fermez l'ancien onglet `/login` et revenez sur `http://localhost:5173/` pour repartir avec une session et un jeton CSRF neufs.
-- **Port déjà occupé :** exécutez `stop-backend.ps1` avant de relancer `start-backend.ps1`.
-
----
-
-## Auteurs
-
-- **Youssef Ghafir**
-- **Zaid Missa**
+*OliveSmart · Suivi satellitaire des oliveraies de Meknès*
