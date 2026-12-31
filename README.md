@@ -75,6 +75,7 @@ Le [diagramme de séquence](docs/olivesmart/figures/sequence.png) suit une deman
 - [Présentation](#présentation)
 - [Architecture logicielle](#architecture-logicielle)
 - [Documentation de l’API](#documentation-de-lapi)
+- [Vidéo de démonstration](#vidéo-de-démonstration)
 - [Captures d’écran](#captures-décran)
 - [Démarrage](#démarrage)
   - [Prérequis](#prérequis)
@@ -117,6 +118,12 @@ Exemple de lecture dans PowerShell avec un jeton valide fourni à la session via
 $headers = @{ Authorization = "Bearer $env:OLIVE_ACCESS_TOKEN" }
 Invoke-RestMethod -Method Get -Uri "http://localhost:8080/api/v1/models" -Headers $headers
 ```
+
+### Vidéo de démonstration
+
+[![Aperçu vidéo d’OliveSmart — cliquez pour ouvrir la démonstration](docs/olivesmart/figures/dashboard-run-stats.jpg)](docs/olivesmart/figures/demo.mp4)
+
+> [Ouvrir la vidéo de démonstration (`docs/olivesmart/figures/demo.mp4` · 1 min 18)](docs/olivesmart/figures/demo.mp4)
 
 ### Captures d’écran
 

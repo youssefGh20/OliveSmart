@@ -75,6 +75,7 @@ The [sequence diagram](docs/olivesmart/figures/sequence.png) follows a request f
 - [Overview](#overview)
 - [Software architecture](#software-architecture)
 - [API documentation](#api-documentation)
+- [Preview video](#preview-video)
 - [Screenshots](#screenshots)
 - [Getting started](#getting-started)
   - [Prerequisites](#prerequisites)
@@ -117,6 +118,12 @@ Read the model catalog in PowerShell with a valid access token supplied to the s
 $headers = @{ Authorization = "Bearer $env:OLIVE_ACCESS_TOKEN" }
 Invoke-RestMethod -Method Get -Uri "http://localhost:8080/api/v1/models" -Headers $headers
 ```
+
+### Preview video
+
+[![OliveSmart preview video — click to open the demo](docs/olivesmart/figures/dashboard-run-stats.jpg)](docs/olivesmart/figures/demo.mp4)
+
+> [Open the preview video (`docs/olivesmart/figures/demo.mp4` · 1 min 18)](docs/olivesmart/figures/demo.mp4)
 
 ### Screenshots
 
